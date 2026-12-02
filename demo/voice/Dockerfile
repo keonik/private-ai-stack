@@ -1,16 +1,16 @@
 # Two stages: node builds the page, python serves it. The runtime image carries no node and no
 # node_modules — only the built assets and a small FastAPI app.
-FROM node:24-slim AS web
+FROM node:26-slim AS web
 WORKDIR /src
 COPY web/package.json web/package-lock.json ./web/
 RUN cd web && npm ci --no-audit --no-fund
 COPY web ./web
 RUN cd web && npm run build          # vite writes to /src/static
 
-FROM python:3.12-slim
+FROM python:3.14-slim
 WORKDIR /app
-RUN pip install --no-cache-dir "fastapi==0.115.6" "uvicorn[standard]==0.34.0" "httpx==0.28.1" "python-multipart==0.0.20" \
-    "numpy==2.5.3" "onnxruntime==1.30.0"
+RUN pip install --no-cache-dir "fastapi==0.165.0" "uvicorn[standard]==0.55.0" "httpx==0.29.0" "python-multipart==0.0.34" \
+    "numpy==2.5.5" "onnxruntime==1.30.0"
 # Smart Turn v3.2 (Pipecat, BSD-2), pinned by checksum so a changed upstream file fails the build loudly.
 RUN python -c "import hashlib,urllib.request as u; \
 r=u.urlopen(u.Request('https://huggingface.co/pipecat-ai/smart-turn-v3/resolve/main/smart-turn-v3.2-cpu.onnx',headers={'User-Agent':'voice-demo-build'})); b=r.read(); \
