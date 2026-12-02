@@ -25,6 +25,8 @@ def engine(req: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"text": "Why is the sky blue?",
                                          "segments": [{"text": "Why is the sky", "start": 0, "end": 0.8},
                                                       {"text": "blue?", "start": 0.8, "end": 1.2}]})
+    if req.url.path == "/chat/completions" and not json.loads(req.read()).get("stream"):
+        return httpx.Response(200, json={"choices": [{"message": {"content": "Paris."}}]})
     if req.url.path == "/chat/completions":
         lines = [{"choices": [{"delta": {"content": "Sunlight scatters off the air. "}}]},
                  {"choices": [{"delta": {"content": "Blue scatters most."}}]}]
@@ -68,6 +70,9 @@ def main() -> None:
     r = c.post("/api/talk", data={"meta": json.dumps({"text": "Hello there"})})
     assert [e["text"] for e in events(r) if e["type"] == "heard"] == ["Hello there"], r.text
     assert c.post("/api/talk", data={"meta": "{}"}).status_code == 400
+
+    r = c.post("/api/reply", content=json.dumps({"text": "Capital of France?"}))
+    assert r.status_code == 200 and r.json()["text"] == "Paris.", "a JSON body without a Content-Type is still accepted"
 
     assert c.get("/api/health").json()["ok"]
     print(f"voice api: all checks passed (smart turn p={turn['probability']})")

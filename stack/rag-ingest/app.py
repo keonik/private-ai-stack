@@ -53,6 +53,7 @@ app = FastAPI(
     title="rag-ingest",
     version="0.1.0",
     description="Private-docs retrieval with citations. Register /openapi.json as a tool server in Open WebUI.",
+    strict_content_type=False,  # 0.132+ rejects JSON sent without a Content-Type; keep accepting it
 )
 _db = lancedb.connect(str(INDEX_DIR))
 _bm25: BM25Okapi | None = None

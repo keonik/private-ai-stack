@@ -89,6 +89,8 @@ def main() -> None:
         q = c.post("/query", json={"question": "When is rent due?", "k": 2, "answer": False}).json()
         assert q["answer"] is None and q["citations"][0]["page"] == 1, q
         assert c.post("/query", json={"k": 2}).status_code == 422
+        plain = c.post("/query", content=json.dumps({"question": "rent", "answer": False}))
+        assert plain.status_code == 200, "a JSON body without a Content-Type is still accepted"
 
         assert c.get("/documents", params={"filter": json.dumps({"kind": "lease"})}).json()["matched"] == 1
         assert "kind" in c.get("/fields").json()["fields"]
