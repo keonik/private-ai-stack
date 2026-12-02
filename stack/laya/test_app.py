@@ -86,6 +86,8 @@ def with_model() -> None:
     try:
         import laya_mlx  # noqa: F401
     except ImportError:
+        if os.environ.get("LAYA_REQUIRE_MODEL"):
+            raise
         print("laya: laya-mlx not installed, real-model check skipped")
         return
     app._agent, app._calibration = None, {}
