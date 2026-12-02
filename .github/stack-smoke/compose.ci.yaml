@@ -1,0 +1,7 @@
+# Hosted runners: no GPU, and only the tiny ollama models the smoke job pulls.
+services:
+  ollama:
+    deploy: !reset {}
+  litellm:
+    volumes: !override
+      - ../.github/stack-smoke/litellm.yaml:/app/config.yaml:ro
