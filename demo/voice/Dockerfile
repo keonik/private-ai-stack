@@ -10,7 +10,7 @@ RUN cd web && npm run build          # vite writes to /src/static
 FROM python:3.12-slim
 WORKDIR /app
 RUN pip install --no-cache-dir "fastapi==0.115.6" "uvicorn[standard]==0.34.0" "httpx==0.28.1" "python-multipart==0.0.20" \
-    "numpy==2.5.3" "onnxruntime==1.30.0"
+    "numpy==2.5.5" "onnxruntime==1.30.0"
 # Smart Turn v3.2 (Pipecat, BSD-2), pinned by checksum so a changed upstream file fails the build loudly.
 RUN python -c "import hashlib,urllib.request as u; \
 r=u.urlopen(u.Request('https://huggingface.co/pipecat-ai/smart-turn-v3/resolve/main/smart-turn-v3.2-cpu.onnx',headers={'User-Agent':'voice-demo-build'})); b=r.read(); \
