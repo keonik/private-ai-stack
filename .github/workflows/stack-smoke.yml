@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 40
     defaults: { run: { working-directory: stack } }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: env
         run: |
           cp .env.example .env
