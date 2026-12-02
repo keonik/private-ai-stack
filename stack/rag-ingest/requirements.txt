@@ -1,6 +1,6 @@
 fastapi==0.165.0
 uvicorn[standard]==0.55.0
-httpx==0.28.1
+httpx==0.29.0
 pypdf==6.21.4
 lancedb==0.17.0
 pyarrow==23.0.1
