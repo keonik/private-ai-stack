@@ -37,7 +37,7 @@ for (const [name, open] of Object.entries(VIEWS)) {
     const file = info.snapshotPath(`${name}.png`);
     await mkdir(path.dirname(file), { recursive: true });
     await writeFile(file, await shoot(browser, BASE!, open));
-    // WebKit antialiases the voice dialog's rounded corners differently from one load to the next (15 px).
+    // WebKit antialiases the voice dialog's rounded corners differently between loads (15 px seen).
     const maxDiffPixels = info.project.name === "webkit" ? 32 : 0;
     expect(await shoot(browser, APP, open)).toMatchSnapshot(`${name}.png`, { threshold: 0, maxDiffPixels });
   });
