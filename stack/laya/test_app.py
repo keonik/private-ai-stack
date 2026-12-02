@@ -51,6 +51,9 @@ def rejects_bad_requests(c: TestClient) -> None:
     assert c.post("/decide", json={"state": STATE, "questions": {}}, headers=AUTH).status_code == 400
     assert c.post("/decide", json={"state": "x" * (app.MAX_STATE + 1), "questions": QUESTIONS}, headers=AUTH).status_code == 413
     assert c.post("/decide", json={"questions": QUESTIONS}, headers=AUTH).status_code == 422
+    plain = c.post("/decide", content=json.dumps({"state": " ", "questions": QUESTIONS}),
+                   headers=AUTH)
+    assert plain.status_code == 400, "a JSON body without a Content-Type reaches the handler"
     health = c.get("/health").json()
     assert health["auth"] == "bearer" and health["ok"], health
 
