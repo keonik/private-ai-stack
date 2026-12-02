@@ -11,10 +11,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     defaults: { run: { working-directory: stack } }
+    env: { COMPOSE_FILE: "compose.yaml:compose.ci.yaml" }
     steps:
       - uses: actions/checkout@v7
       - name: env
         run: |
+          printf 'services:\n  ollama:\n    deploy: !reset {}\n' > compose.ci.yaml  # hosted runners have no GPU
           cp .env.example .env
           sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=ci$(openssl rand -hex 8)/; s/^LITELLM_MASTER_KEY=.*/LITELLM_MASTER_KEY=sk-ci$(openssl rand -hex 8)/; s/^WEBUI_SECRET_KEY=.*/WEBUI_SECRET_KEY=ci$(openssl rand -hex 8)/" .env
           echo "OLLAMA_BASE_URL=http://ollama:11434" >> .env
