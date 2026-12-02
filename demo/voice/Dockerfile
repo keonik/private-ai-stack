@@ -9,7 +9,7 @@ RUN cd web && npm run build          # vite writes to /src/static
 
 FROM python:3.12-slim
 WORKDIR /app
-RUN pip install --no-cache-dir "fastapi==0.165.0" "uvicorn[standard]==0.34.0" "httpx==0.28.1" "python-multipart==0.0.20" \
+RUN pip install --no-cache-dir "fastapi==0.165.0" "uvicorn[standard]==0.55.0" "httpx==0.28.1" "python-multipart==0.0.20" \
     "numpy==2.5.5" "onnxruntime==1.30.0"
 # Smart Turn v3.2 (Pipecat, BSD-2), pinned by checksum so a changed upstream file fails the build loudly.
 RUN python -c "import hashlib,urllib.request as u; \
