@@ -1,6 +1,6 @@
 # Two stages: node builds the page, python serves it. The runtime image carries no node and no
 # node_modules — only the built assets and a small FastAPI app.
-FROM node:24-slim AS web
+FROM node:26-slim AS web
 WORKDIR /src
 COPY web/package.json web/package-lock.json ./web/
 RUN cd web && npm ci --no-audit --no-fund
