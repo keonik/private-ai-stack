@@ -17,5 +17,10 @@ jobs:
           (cd stack/rag-ingest && uv venv && uv pip install -r requirements.txt && .venv/bin/python test_app.py)
           # laya-mlx needs Apple silicon; its real-model check runs only where it is installed
           (cd stack/laya && uv venv && uv pip install $(grep -vE '^#|laya-mlx' requirements.txt) httpx && .venv/bin/python test_app.py)
+      - name: voice demo image and API test
+        run: |
+          docker build -t voice-demo demo/voice
+          docker run --rm -v "$PWD/demo/voice/api_test.py:/app/api_test.py:ro" \
+            -v "$PWD/demo/voice/web/tests/fixtures:/fixtures:ro" --entrypoint python voice-demo api_test.py
       - name: shell syntax
         run: for f in $(find . -name '*.sh'); do bash -n "$f"; done
