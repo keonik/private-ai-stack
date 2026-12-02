@@ -12,5 +12,10 @@ jobs:
         run: |
           (cd rag && uv venv && uv pip install -e . && .venv/bin/privrag --help >/dev/null)
           (cd extract && uv venv && uv pip install -e . && .venv/bin/python -c "import privextract.app")
+      - name: rag-ingest and laya tests
+        run: |
+          (cd stack/rag-ingest && uv venv && uv pip install -r requirements.txt && .venv/bin/python test_app.py)
+          # laya-mlx needs Apple silicon; its real-model check runs only where it is installed
+          (cd stack/laya && uv venv && uv pip install $(grep -vE '^#|laya-mlx' requirements.txt) httpx && .venv/bin/python test_app.py)
       - name: shell syntax
         run: for f in $(find . -name '*.sh'); do bash -n "$f"; done
