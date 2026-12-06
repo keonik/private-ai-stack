@@ -191,7 +191,7 @@ class App:
             ctx = self.export(sha)
             build_log = LOGS / f"{self.name}-{short}.log"
             with build_log.open("w") as f:
-                r = subprocess.run(["docker", "build", "-t", self.image(sha), "-f", str(ctx / self.dockerfile), str(ctx)],
+                r = subprocess.run(["docker", "build", "--pull", "-t", self.image(sha), "-f", str(ctx / self.dockerfile), str(ctx)],
                                    stdout=f, stderr=subprocess.STDOUT, timeout=1800)
             if r.returncode != 0:
                 tail = build_log.read_text()[-800:]
