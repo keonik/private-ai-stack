@@ -34,9 +34,13 @@ RULES = [
          "{{ $labels.service }} cannot be reached from the internet",
          "The service itself may be fine: this is the tunnel, DNS or the proxy in front of it. A Cloudflare Access "
          "login page counts as reachable."),
-    rule("pas-llm-errors", "Model requests failing", "sum(increase(litellm_proxy_failed_requests_metric_total[10m])) or vector(0)", "gt", 3, "0s", "warning",
-         "{{ $values.A.Value | printf \"%.0f\" }} failed model requests in the last 10 minutes",
-         "Look at the Errors panel and the LiteLLM logs; usually the backend is down or a model was renamed."),
+    # Server-side failures only (5xx: the engine errored, timed out or was unreachable). 4xx is the caller's
+    # problem -- a model name that no longer exists, a bad request, a bad key -- and paged every 4 minutes
+    # for days after models were deleted on 2026-12-05 while the voice demo kept warming one of them.
+    rule("pas-llm-errors", "Model requests failing",
+         'sum(increase(litellm_proxy_failed_requests_metric_total{exception_status=~"5.."}[10m])) or vector(0)', "gt", 3, "0s", "warning",
+         "{{ $values.A.Value | printf \"%.0f\" }} model requests failed inside LiteLLM or oMLX in the last 10 minutes",
+         "5xx only. Look at the Errors panel and `docker compose logs litellm`; usually oMLX is down or wedged."),
     rule("pas-chat-slow", "Chat p95 latency over 2 minutes",
          'histogram_quantile(0.95, sum by (le) (rate(litellm_request_total_latency_metric_bucket{requested_model="local/chat"}[15m])))', "gt", 120, "10m", "warning",
          "local/chat p95 is {{ $values.A.Value | printf \"%.0f\" }} s",
@@ -44,13 +48,6 @@ RULES = [
     rule("pas-rag-ingest-errors", "Document ingest errors", 'sum(increase(rag_ingested_files_total{result="error"}[10m])) or vector(0)', "gt", 0, "0s", "warning",
          "{{ $values.A.Value | printf \"%.0f\" }} files failed to index in the last 10 minutes",
          "See data/audit.jsonl ingest_error events for the filename and reason."),
-    rule("pas-voice-warm", "Voice demo speech path stale",
-         "max by (stage) (voice_warm_success_age_seconds)", "gt", 900, "5m", "critical",
-         "The demo's {{ $labels.stage }} stage has not answered for {{ $values.A.Value | printf \"%.0f\" }} s",
-         "The demo warms speech, transcription and answering every 4 minutes, so 15 minutes without one "
-         "means that stage is failing for visitors too. oMLX has an open bug where /v1/audio/speech starts "
-         "returning 500 after hours of uptime and only restarting oMLX fixes it — check the speech stage "
-         "first, then `docker logs deployer-voice-demo`."),
     rule("pas-restarts", "Container restarting", "max by (service) (clamp_min(increase(container_restarts_total[1h]), 0))", "gt", 2, "0s", "warning",
          "{{ $labels.service }} restarted {{ $values.A.Value | printf \"%.0f\" }} times in the last hour",
          "docker compose logs <service>"),
@@ -78,6 +75,7 @@ RULES = [
 
 RETIRED = [
     "gp-run-unfinished",   # replaced by gp-run-incomplete, which reads the summary's mtime
+    "pas-voice-warm",      # alerted on the demo's own keep-warm loop, a health check rather than real traffic
 ]
 
 OUT.write_text(json.dumps({"apiVersion": 1,
