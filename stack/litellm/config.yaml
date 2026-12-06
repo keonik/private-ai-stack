@@ -61,22 +61,22 @@ model_list:
   # gets a reply rather than a 404.
   - model_name: gemma4-26b-a4b
     litellm_params: { model: openai/qwen3.6-35b-a3b, api_base: os.environ/QWEN_BASE_URL, api_key: os.environ/OMLX_API_KEY }
-  # The dense slot. Opt-in by name, never an alias: it still takes ~35 s to read a cold 8k prompt
-  # against the MoE's 4.5 s, and oMLX 0.7.0 did nothing for that -- prefill is shape, not engine.
-  # Moved 2026-09-30 from a generic MLX 4-bit build to oMLX's own oQ4e quantisation, which decodes
-  # 64-74% faster with MTP on (measured twice, both directions consistent) and is 1.2 GB smaller.
-  # Absolute tok/s from that day are not quotable: the same build read 23.7 and 16.3 minutes apart
-  # with the MoE resident alongside it.
+  # The dense slot (qwen3.8-27b-oq4e) was deleted from the model dir 2026-12-05. Its names answer on
+  # the default, like the other retired names above, rather than 404ing.
   - model_name: qwen3.8-27b
-    litellm_params: { model: openai/qwen3.8-27b-oq4e, api_base: os.environ/OMLX_BASE_URL, api_key: os.environ/OMLX_API_KEY }
-  # The canonical name, where model_name matches the underlying model. The demo's discovery drops
-  # anything whose served name differs from what is behind it, so without this row every dense route
-  # reads as an alias and the picker loses the dense option entirely.
-  - model_name: qwen3.8-27b-oq4e
-    litellm_params: { model: openai/qwen3.8-27b-oq4e, api_base: os.environ/OMLX_BASE_URL, api_key: os.environ/OMLX_API_KEY }
-  # The retired 4-bit name, kept so anything holding it still gets an answer rather than a 404.
+    litellm_params: { model: openai/qwen3.6-35b-a3b, api_base: os.environ/QWEN_BASE_URL, api_key: os.environ/OMLX_API_KEY }
   - model_name: qwen3.8-27b-4bit
-    litellm_params: { model: openai/qwen3.8-27b-oq4e, api_base: os.environ/OMLX_BASE_URL, api_key: os.environ/OMLX_API_KEY }
+    litellm_params: { model: openai/qwen3.6-35b-a3b, api_base: os.environ/QWEN_BASE_URL, api_key: os.environ/OMLX_API_KEY }
+
+  # Added 2026-12-05 (mlx-community/ in the model dir), served under their own names; nothing routes to
+  # them implicitly. Qwen4 scored 86.0% on the 707 items against the default's 82.9% (MMLU-Pro 75 vs 67,
+  # p=0.001; code and math tied) but solves CAPTCHAs at 2.1/s against 3.5/s and needs 35 GB against 20.
+  # It needs trust_remote_code in oMLX (its tokenizer ships as Python). Results: offbyone-ai/benchmarks.
+  - model_name: Qwen4-35B-A3B-oQ4e-mtp
+    litellm_params: { model: openai/Qwen4-35B-A3B-oQ4e-mtp, api_base: os.environ/OMLX_BASE_URL, api_key: os.environ/OMLX_API_KEY }
+  - model_name: gemma-4-26b-a4b-it-4bit
+    litellm_params: { model: openai/gemma-4-26b-a4b-it-4bit, api_base: os.environ/OMLX_BASE_URL, api_key: os.environ/OMLX_API_KEY }
+  # Restored 2026-12-05 after being deleted by mistake; local/embed above points here.
   - model_name: embeddinggemma-300m
     litellm_params: { model: openai/embeddinggemma-300m, api_base: os.environ/OMLX_BASE_URL, api_key: os.environ/OMLX_API_KEY }
     model_info: { mode: embedding }
@@ -98,36 +98,13 @@ model_list:
   - model_name: kokoro-tts
     litellm_params: { model: openai/kokoro-tts, api_base: os.environ/OMLX_BASE_URL, api_key: os.environ/OMLX_API_KEY }
     model_info: { mode: audio_speech }
-  # More realistic, slower voices, A/B-tested against Kokoro in demo/voice. All served by oMLX's bundled mlx-audio.
-  - model_name: qwen3-tts-0.6b
-    litellm_params: { model: openai/qwen3-tts-0.6b, api_base: os.environ/OMLX_BASE_URL, api_key: os.environ/OMLX_API_KEY }
-    model_info: { mode: audio_speech }
-  - model_name: qwen3-tts-1.7b
-    litellm_params: { model: openai/qwen3-tts-1.7b, api_base: os.environ/OMLX_BASE_URL, api_key: os.environ/OMLX_API_KEY }
-    model_info: { mode: audio_speech }
-  - model_name: chatterbox-turbo
-    litellm_params: { model: openai/chatterbox-turbo, api_base: os.environ/OMLX_BASE_URL, api_key: os.environ/OMLX_API_KEY }
-    model_info: { mode: audio_speech }
-  - model_name: pocket-tts
-    litellm_params: { model: openai/pocket-tts, api_base: os.environ/OMLX_BASE_URL, api_key: os.environ/OMLX_API_KEY }
-    model_info: { mode: audio_speech }
-  - model_name: vibevoice-realtime
-    litellm_params: { model: openai/vibevoice-realtime, api_base: os.environ/OMLX_BASE_URL, api_key: os.environ/OMLX_API_KEY }
-    model_info: { mode: audio_speech }
+  # 2026-12-05: qwen3-tts, chatterbox, pocket-tts, vibevoice, parakeet-v3 and qwen3-asr were deleted
+  # from the model dir. Kokoro (mlx-community/Kokoro-82M-8bit) is the one speech engine left.
   - model_name: whisper-turbo
     litellm_params: { model: openai/whisper-turbo, api_base: os.environ/OMLX_BASE_URL, api_key: os.environ/OMLX_API_KEY }
     model_info: { mode: audio_transcription }
-  - model_name: parakeet-v3
-    litellm_params: { model: openai/parakeet-v3, api_base: os.environ/OMLX_BASE_URL, api_key: os.environ/OMLX_API_KEY }
-    model_info: { mode: audio_transcription }
   - model_name: parakeet-tdt-0.6b-v2
     litellm_params: { model: openai/parakeet-tdt-0.6b-v2, api_base: os.environ/OMLX_BASE_URL, api_key: os.environ/OMLX_API_KEY }
-    model_info: { mode: audio_transcription }
-  - model_name: qwen3-asr-0.6b-8bit
-    litellm_params: { model: openai/qwen3-asr-0.6b-8bit, api_base: os.environ/OMLX_BASE_URL, api_key: os.environ/OMLX_API_KEY }
-    model_info: { mode: audio_transcription }
-  - model_name: qwen3-asr-1.7b-8bit
-    litellm_params: { model: openai/qwen3-asr-1.7b-8bit, api_base: os.environ/OMLX_BASE_URL, api_key: os.environ/OMLX_API_KEY }
     model_info: { mode: audio_transcription }
 
   # ---------------- Ollama (Linux primary / portability) ----------------
