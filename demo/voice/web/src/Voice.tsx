@@ -173,7 +173,7 @@ const api = (input: string, init: RequestInit = {}) =>
   fetch(input, { ...init, headers: { ...(init.headers ?? {}), ...(PASS ? { "x-demo-pass": PASS } : {}) } });
 
 /** A code typed into the page. Checked by asking who we are with it; kept only if the answer is somebody. */
-async function useCode(code: string): Promise<{ ok: boolean; name?: string; message?: string }> {
+async function redeemCode(code: string): Promise<{ ok: boolean; name?: string; message?: string }> {
   const trimmed = code.trim();
   if (!trimmed) return { ok: false };
   const r = await fetch("/api/whoami", { headers: { "x-demo-pass": trimmed } }).catch(() => null);
@@ -975,7 +975,7 @@ export default function Voice() {
               className="flex items-center gap-1.5"
               onSubmit={async (e) => {
                 e.preventDefault();
-                const r = await useCode(code);
+                const r = await redeemCode(code);
                 setCodeNote(r.ok ? null : r.message ?? null);
                 if (r.ok) {
                   setTester(r.name ?? null);
