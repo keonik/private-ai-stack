@@ -273,8 +273,9 @@ class Catalogue:
         heard = [m for m in STT_PREFERENCE if served.get(m) == "audio_transcription"]
         if chat:
             self.chat = chat
-        if engines:
-            self.engines = engines
+        # Unconditional, unlike chat: an engine that disappears must leave the list, or the warm-up keeps
+        # synthesising with a deleted model (kokoro-tts 404'd every 4 minutes for days on 2026-12-05).
+        self.engines = engines
         self.stt = STT_MODEL if served.get(STT_MODEL) == "audio_transcription" else (heard[0] if heard else STT_MODEL)
         self.checked_at, self.source = time.time(), source
 
@@ -573,6 +574,8 @@ async def warm_forever() -> None:
                 # an open bug where /v1/audio/speech starts answering 500 after hours of uptime and only a
                 # restart fixes it, and a demo that only finds out when a visitor speaks is no good.
                 try:
+                    if not CATALOGUE.engines:
+                        raise LookupError("no speech engine served")   # nothing to warm; don't call a dead model
                     tts = CATALOGUE.engine(None)
                     r = await upstream("POST", "/audio/speech",
                                        json={"model": tts["id"], "input": "ready", "voice": tts["default"],

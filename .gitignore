@@ -48,3 +48,6 @@ demo/voice/web/playwright-report/
 
 # Smart Turn model, downloaded at image build or by hand for local runs
 demo/voice/smart-turn-*.onnx
+
+# Machine-local service selection (see the file itself)
+stack/compose.override.yaml
