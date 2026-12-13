@@ -461,7 +461,8 @@ def render_metrics() -> str:
 _hits: dict[str, deque] = defaultdict(deque)
 _day = ["", 0]
 
-app = FastAPI(title="voice demo", docs_url=None, redoc_url=None)
+app = FastAPI(title="voice demo", docs_url=None, redoc_url=None,
+              strict_content_type=False)  # 0.132+ rejects JSON sent without a Content-Type; keep accepting it
 STATIC = Path(__file__).parent / "static"
 
 

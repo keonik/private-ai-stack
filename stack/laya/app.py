@@ -39,7 +39,8 @@ DECISIONS = Counter("laya_decisions_total", "Questions answered", ["type", "cali
 ERRORS = Counter("laya_errors_total", "Requests refused or failed", ["reason"])
 LATENCY = Histogram("laya_decision_seconds", "Seconds per request", buckets=(.01, .02, .05, .1, .25, .5, 1, 2))
 
-app = FastAPI(title="laya", docs_url="/docs", redoc_url=None)
+app = FastAPI(title="laya", docs_url="/docs", redoc_url=None,
+              strict_content_type=False)  # 0.132+ rejects JSON sent without a Content-Type; keep accepting it
 _agent: Any = None
 _calibration: dict = {}
 

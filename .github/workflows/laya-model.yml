@@ -1,0 +1,17 @@
+name: laya model
+on:
+  push:
+    paths: ["stack/laya/**", ".github/workflows/laya-model.yml"]
+  pull_request:
+    paths: ["stack/laya/**", ".github/workflows/laya-model.yml"]
+  workflow_dispatch:
+jobs:
+  laya:
+    runs-on: macos-latest  # Apple silicon, which laya-mlx needs
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.1
+      - name: laya against the real checkpoint
+        working-directory: stack/laya
+        env: { LAYA_REQUIRE_MODEL: "1" }
+        run: uv venv && uv pip install -r requirements.txt httpx && .venv/bin/python test_app.py
