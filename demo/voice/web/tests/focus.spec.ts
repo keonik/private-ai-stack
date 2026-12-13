@@ -7,8 +7,8 @@ const APP = process.env.APP_URL ?? "http://localhost:8085";
 const ringed = (el: Locator) => el.evaluate((n) => n.matches(":focus-visible"));
 
 const OVERLAYS = [
-  { name: "voice selector (dialog)", trigger: /^Voice:/, panel: "dialog" as const },
-  { name: "microphone selector (popover)", trigger: /select microphone|microphone/i, panel: "dialog" as const },
+  { name: "voice selector (dialog)", trigger: /^Voice:/ },
+  { name: "microphone selector (popover)", trigger: /select microphone|microphone/i },
 ];
 
 for (const o of OVERLAYS) {
@@ -18,20 +18,20 @@ for (const o of OVERLAYS) {
     await expect(trigger).toBeVisible();
 
     await trigger.click();
-    await expect(page.getByRole(o.panel)).toBeVisible();
+    await expect(page.getByRole("dialog")).toBeVisible();
     // The overlay ignores outside clicks for its first frames, so retry the click until it closes.
     await expect(async () => {
       await page.mouse.click(1, 1);
-      await expect(page.getByRole(o.panel)).toBeHidden({ timeout: 500 });
+      await expect(page.getByRole("dialog")).toBeHidden({ timeout: 500 });
     }).toPass();
     // A dialog hands focus back; an outside click on a popover leaves it on the page. Neither may ring.
     expect(await ringed(trigger), "ring after a mouse-opened overlay closes").toBe(false);
 
     await trigger.focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole(o.panel)).toBeVisible();
+    await expect(page.getByRole("dialog")).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(page.getByRole(o.panel)).toBeHidden();
+    await expect(page.getByRole("dialog")).toBeHidden();
     await expect(trigger).toBeFocused();
     expect(await ringed(trigger), "ring after a keyboard-opened overlay closes").toBe(true);
   });
