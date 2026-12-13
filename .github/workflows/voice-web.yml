@@ -1,0 +1,57 @@
+name: voice web
+on:
+  push:
+    paths: ["demo/voice/**", ".github/workflows/voice-web.yml"]
+  pull_request:
+    paths: ["demo/voice/**", ".github/workflows/voice-web.yml"]
+  workflow_dispatch:
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      APP_CODE: CI-TEST-CODE
+      # Screenshots must match main only on dependency branches; feature branches may change the look.
+      BASE_URL: ${{ startsWith(github.head_ref, 'chore/deps-') && 'http://localhost:8086' || '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with: { ref: main, path: main-src }
+      - uses: actions/setup-node@v7
+        with: { node-version: 26 }
+      - name: install
+        working-directory: demo/voice/web
+        run: npm ci --ignore-scripts && npm run test:browsers -- --with-deps
+      - name: lint
+        working-directory: demo/voice/web
+        run: npm run lint
+      - name: typecheck and build
+        working-directory: demo/voice/web
+        run: npm run build
+      - name: images for this branch and main
+        run: |
+          docker build -t voice-branch demo/voice
+          docker build -t voice-main main-src/demo/voice
+          for img in "8085 voice-branch" "8086 voice-main"; do set -- $img
+            docker run -d -p 127.0.0.1:$1:8080 -e INFER_BASE_URL=http://127.0.0.1:9 -e DEMO_PASSES=ci:$APP_CODE $2
+          done
+          curl -sf --retry 30 --retry-delay 2 --retry-all-errors localhost:8085/api/health
+          curl -sf --retry 30 --retry-delay 2 --retry-all-errors localhost:8086/api/health
+      - name: API test in each image
+        run: |
+          for img in voice-branch voice-main; do
+            docker run --rm -v "$PWD/demo/voice/api_test.py:/app/api_test.py:ro" \
+              -v "$PWD/demo/voice/web/tests/fixtures:/fixtures:ro" --entrypoint python $img api_test.py
+          done
+      # conversation.spec.ts and the typed-message test need live speech and chat models.
+      - name: browser tests against this branch
+        working-directory: demo/voice/web
+        env: { APP_URL: "http://localhost:8085" }
+        run: npm test -- tests/ui.spec.ts tests/turn.spec.ts tests/visual.spec.ts --grep-invert "typed message is answered"
+      - name: browser tests against main
+        working-directory: demo/voice/web
+        env: { APP_URL: "http://localhost:8086", BASE_URL: "" }
+        run: npm test -- tests/ui.spec.ts tests/turn.spec.ts --grep-invert "typed message is answered"
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with: { name: playwright-results, path: demo/voice/web/test-results }

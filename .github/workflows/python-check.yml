@@ -4,13 +4,18 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.1
       - name: compile everything
         run: python3 -m compileall -q rag/src extract/src finetune/scripts stack/rag-ingest
       - name: install rag + extract
         run: |
           (cd rag && uv venv && uv pip install -e . && .venv/bin/privrag --help >/dev/null)
           (cd extract && uv venv && uv pip install -e . && .venv/bin/python -c "import privextract.app")
+      - name: rag-ingest and laya tests
+        run: |
+          (cd stack/rag-ingest && uv venv -p 3.15 && uv pip install -r requirements.txt && .venv/bin/python test_app.py)
+          # laya-mlx needs Apple silicon; laya-model.yml runs the real-model check
+          (cd stack/laya && uv venv && uv pip install $(grep -vE '^#|laya-mlx' requirements.txt) httpx && .venv/bin/python test_app.py)
       - name: shell syntax
         run: for f in $(find . -name '*.sh'); do bash -n "$f"; done

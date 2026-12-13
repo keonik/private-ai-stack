@@ -7,7 +7,7 @@ import path from "node:path";
 // locally running backend without CORS.
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  resolve: { alias: { "@": path.resolve(__dirname, "./src") } },
+  resolve: { alias: { "@": path.resolve(import.meta.dirname, "./src") } },
   build: { outDir: "../static", emptyOutDir: true },
   server: { proxy: { "/api": "http://localhost:8085" } },
 });
