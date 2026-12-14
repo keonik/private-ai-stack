@@ -1,3 +1,9 @@
+---
+type: problem
+summary: Login agents, colima, bind mounts; the incidents and where each is written up.
+status: active
+date: 2026-12-14
+---
 # Recurring problem: host outages on macOS
 
 The stack runs on a Mac with Docker in a colima VM. Each failure below is written up in `stack/README.md` (as of `keonik/private-ai-stack@d6d8a5b`); this page is the index with dates.

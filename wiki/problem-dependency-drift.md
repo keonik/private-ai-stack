@@ -1,3 +1,9 @@
+---
+type: problem
+summary: Floating tags, cached base images and the sweeps that pin them.
+status: active
+date: 2026-12-14
+---
 # Recurring problem: dependency and image drift
 
 What has drifted, and the fix that landed, as of `keonik/private-ai-stack@d6d8a5b`.

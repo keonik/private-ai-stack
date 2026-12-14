@@ -1,3 +1,9 @@
+---
+type: problem
+summary: Machine-specific details creep back in; the overlay that keeps them out.
+status: active
+date: 2026-12-14
+---
 # Recurring problem: keeping the repo public-safe
 
 This repo is public, and it is developed on the machine it documents, so machine-specific details keep creeping in.

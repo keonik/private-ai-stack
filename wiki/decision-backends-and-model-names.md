@@ -1,3 +1,9 @@
+---
+type: decision
+summary: LiteLLM as the only door, oMLX primary on a Mac, Ollama routes commented out, retired names kept as aliases.
+status: active
+date: 2026-12-14
+---
 # Decision: backends and model names
 
 The design rule (`docs/architecture.md`, as of `keonik/private-ai-stack@d6d8a5b`): every client talks to LiteLLM only, so a backend swap is an edit to `stack/litellm/config.yaml` and nothing upstream changes.

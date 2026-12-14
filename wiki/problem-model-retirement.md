@@ -1,3 +1,9 @@
+---
+type: problem
+summary: Deleting a model from the engine breaks callers, warm-ups and alerts unless every list follows.
+status: active
+date: 2026-12-14
+---
 # Recurring problem: model retirement
 
 Models on the engine change often (18 commits touched `stack/litellm/config.yaml` from 2026-09-18 to 2026-09-30, and more on 2026-12-05/06). Each deletion has to reach every list that names the model, or something keeps calling it.

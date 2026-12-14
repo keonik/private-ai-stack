@@ -2,7 +2,7 @@
 
 Agent memory for this repo: interlinked pages that future sessions read before working here. Seeded 2026-12-14 at `keonik/private-ai-stack@d6d8a5b`.
 
-How pages are kept: one page per decision or recurring problem; every claim is dated; claims about code cite a commit; sources (PRs, commits, docs) are linked, not copied. When something changes, add a new dated line and mark the old one *superseded* rather than rewriting it. This wiki is public like the rest of the repo, so it holds no hostnames, addresses, personal details or secrets.
+Pages follow the [`wiki` skill](https://github.com/keonik/skills/blob/main/skills/wiki/SKILL.md). This wiki is public like the rest of the repo, so it holds no hostnames, addresses, personal details or secrets.
 
 ## Start here
 

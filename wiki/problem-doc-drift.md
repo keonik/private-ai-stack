@@ -1,3 +1,9 @@
+---
+type: problem
+summary: Where the docs disagree with the code, found 2026-12-14.
+status: active
+date: 2026-12-14
+---
 # Recurring problem: doc drift
 
 Found 2026-12-14 at `keonik/private-ai-stack@d6d8a5b`. Fix one when you touch it, then strike it here with a dated note.
