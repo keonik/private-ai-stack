@@ -18,6 +18,8 @@ h=hashlib.sha256(b).hexdigest(); assert h=='2bb026316b14a660486a75b1733cd3fbab8c
 open('smart-turn-v3.2-cpu.onnx','wb').write(b)"
 COPY app.py smart_turn.py ./
 COPY --from=web /src/static ./static
+RUN useradd --system --uid 10001 --no-create-home app
+USER 10001
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD python -c "import urllib.request;urllib.request.urlopen('http://localhost:8080/api/health',timeout=3)"
 CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8080"]
