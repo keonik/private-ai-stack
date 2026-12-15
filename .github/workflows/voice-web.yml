@@ -47,11 +47,11 @@ jobs:
       - name: browser tests against this branch
         working-directory: demo/voice/web
         env: { APP_URL: "http://localhost:8085" }
-        run: npm test -- tests/ui.spec.ts tests/turn.spec.ts tests/visual.spec.ts --grep-invert "typed message is answered"
+        run: npm test -- tests/ui.spec.ts tests/turn.spec.ts tests/focus.spec.ts tests/visual.spec.ts --grep-invert "typed message is answered"
       - name: browser tests against main
         working-directory: demo/voice/web
         env: { APP_URL: "http://localhost:8086", BASE_URL: "" }
-        run: npm test -- tests/ui.spec.ts tests/turn.spec.ts --grep-invert "typed message is answered"
+        run: npm test -- tests/ui.spec.ts tests/turn.spec.ts tests/focus.spec.ts --grep-invert "typed message is answered"
       - uses: actions/upload-artifact@v7
         if: failure()
         with: { name: playwright-results, path: demo/voice/web/test-results }
