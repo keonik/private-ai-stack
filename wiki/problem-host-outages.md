@@ -1,0 +1,22 @@
+---
+type: problem
+summary: Login agents, colima, bind mounts; the incidents and where each is written up.
+status: active
+date: 2026-12-14
+---
+# Recurring problem: host outages on macOS
+
+The stack runs on a Mac with Docker in a colima VM. Each failure below is written up in `stack/README.md` (as of `keonik/private-ai-stack@d6d8a5b`); this page is the index with dates.
+
+| Date | Failure | Fix | Write-up |
+|---|---|---|---|
+| 2026-09-03 | Files written from macOS raise no inotify events in a bind mount; the watcher missed a 500-file drop | Polling watcher by default (`cda66b8`) | "Scaling note" |
+| 2026-09-15 | colima "running", containers healthy, host reaches none of them; every public service 502s | `colima-doctor.sh` run by keepalive (`fcdba66`); drill run for real 2026-09-18 (`8532a01`) | "When colima dies from the outside in" |
+| 2026-09-18 | `colima status \| grep -q running` reads as down under `pipefail` (SIGPIPE) | Capture output, then match | same section |
+| 2026-09-28 | Reboot to the login window: LaunchAgents never loaded, public endpoint down for three hours; ssh cannot start a user agent | Jobs that serve the public run as system daemons (`571d1df`, `install-daemons.sh`); `boot-check.sh` verifies without a login (`4b778be`) | "Agents, and why the important ones are daemons" |
+| 2026-09-28 | `sudo brew services start omlx` ran the engine as root with an empty model list and took ownership of Homebrew paths | Don't; the engine is a daemon as its owning user | same section |
+| undated | A one-file bind mount under virtiofs wedged the VM's bind layer until `colima restart` | Mount directories, never single files | "Monitoring something else on this machine" |
+
+Also: `docker compose restart` does not re-read `.env`; use `up -d <svc>` (`stack/README.md`).
+
+Related: [doc drift](problem-doc-drift.md) (the README's launchd section still leads with agents).
