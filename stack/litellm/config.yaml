@@ -42,7 +42,6 @@ model_list:
   # active parameters, 5x the decode (150 vs 29 tok/s) and 7x the prefill, and
   # no worse on 707 mechanically-checked items (82.9% vs 81.8%: code 90.8 = 90.8,
   # math 96.0 = 96.0, MMLU-Pro 67.3 vs 64.6 at p=0.27). MTP on, thinking off.
-  # Harness and results: offbyone-ai/benchmarks, llm-quality/.
   - model_name: qwen3.6-35b-a3b
     litellm_params: { model: openai/qwen3.6-35b-a3b, api_base: os.environ/QWEN_BASE_URL, api_key: os.environ/OMLX_API_KEY }
 
@@ -71,7 +70,7 @@ model_list:
   # Added 2026-12-05 (mlx-community/ in the model dir), served under their own names; nothing routes to
   # them implicitly. Qwen4 scored 86.0% on the 707 items against the default's 82.9% (MMLU-Pro 75 vs 67,
   # p=0.001; code and math tied) but solves CAPTCHAs at 2.1/s against 3.5/s and needs 35 GB against 20.
-  # It needs trust_remote_code in oMLX (its tokenizer ships as Python). Results: offbyone-ai/benchmarks.
+  # It needs trust_remote_code in oMLX (its tokenizer ships as Python).
   - model_name: Qwen4-35B-A3B-oQ4e-mtp
     litellm_params: { model: openai/Qwen4-35B-A3B-oQ4e-mtp, api_base: os.environ/OMLX_BASE_URL, api_key: os.environ/OMLX_API_KEY }
   - model_name: gemma-4-26b-a4b-it-4bit

@@ -89,7 +89,7 @@ MAX_TEXT = 400
 PER_IP = (45, 300)                   # 45 requests per 5 minutes per address
 PASS_LIMIT = (300, 300)              # per pass holder: generous, but a leaked link still cannot run the GPU flat out
 
-# Tester passes: DEMO_PASSES="gray:<token>,friend:<token>". A pass lifts the per-address limit and the
+# Tester passes: DEMO_PASSES="alex:<token>,friend:<token>". A pass lifts the per-address limit and the
 # daily budget for whoever holds the link. Tokens live only in the deployment's environment.
 def normalise_code(code: str) -> str:
     """Codes are typed by people: case, spaces and hyphens should not decide whether one works."""
