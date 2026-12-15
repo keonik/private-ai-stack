@@ -44,7 +44,7 @@ a detail (see below).
 
 **Question types.** `choice` (named options with a line each on what they mean), `score` (ordered options),
 and `bool`. Laya itself knows only choice and score; this service accepts `bool` and asks it as a yes/no
-choice, so the same request shape works here and against the `typed-decisions` service on :8094.
+choice, so the same request shape works here and against a compatible typed-decision service.
 
 **What to put in `state`.** Anything textual: an email body, a ticket, a JSON blob, a transcript. It is an
 encoder with a 1024-token window, so send the part that carries the decision, not an entire thread.
@@ -103,6 +103,6 @@ sudo ../scripts/install-daemons.sh go     # installs every daemon, including thi
 tail -f ~/Library/Logs/private-ai-stack.laya.log
 ```
 
-The other typed-decision service on :8094 (`~/Development/typed-decisions`) is the US-origin rebuild of the
-same idea, trained here. Same request shape; better calibrated on the tasks it was trained on, much weaker
-off them. Use that one where provenance matters, this one where breadth does.
+A US-origin rebuild of the same idea, trained separately, takes the same request shape. It is better calibrated
+on the tasks it was trained on and much weaker off them. Use one like that where provenance matters, this one
+where breadth does.

@@ -338,7 +338,7 @@ answers**, because clicking through the voice picker spent a request per preview
 **Voice previews are cached.** Every voice says the same sentence, so it is synthesised once and then
 served from memory — 6 s cold, 1.7 ms after. A cached preview is not rate-limited at all.
 
-**Codes.** `./new-code.sh gray` mints one, puts it in the deployment's env file and redeploys, which takes
+**Codes.** `./new-code.sh alex` mints one, puts it in the deployment's env file and redeploys, which takes
 about half a minute; `--list` shows who has one and `--revoke` takes it away. A code can be typed into
 *"have a code?"* on the page or opened as a link, and it is read forgivingly — case, spaces and hyphens are
 ignored, and the alphabet has no O/0 or I/1 — because a code that cannot be read down a phone is not much

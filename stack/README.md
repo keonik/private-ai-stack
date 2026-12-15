@@ -87,7 +87,7 @@ decodes at 150 tok/s with MTP (5×) and prefills 8k tokens in 4.4 s against 31.7
 (7×). On 707 mechanically-checked items it was no worse — code 90.8% = 90.8%,
 math 96.0% = 96.0%, MMLU-Pro 67.3% vs 64.6% (p=0.27) — so the dense model was
 retired. MTP helps the MoE only: on the dense 27B it measured 26% *slower*, its
-verify pass being too expensive. Harness: offbyone-ai/benchmarks `llm-quality/`.
+verify pass being too expensive. (Measured with a private harness.)
 On the 4B row Ollama is faster, but it is a different architecture. A same-model
 bake-off is the honest next measurement.
 
@@ -263,7 +263,7 @@ reports and 30 animal matches; `admin` → everything; file removed → unrestri
 - `dev.private-ai-stack.keepalive` — every 2 min: first `colima-doctor.sh` (below), then
   `docker compose up -d` if any service is not running. It does nothing when Docker itself is down (stopping Docker is a person's decision, not
   a script's). Verified by stopping a service by hand: back within one tick.
-- `dev.private-ai-stack.docker-boot` — **superseded where colima runs as a daemon** (`com.offbyone.colima`
+- `dev.private-ai-stack.docker-boot` — **superseded where colima runs as a daemon** (a daemon of your own
   starts the VM at boot with KeepAlive, and the keepalive daemon brings compose up every 2 minutes). Kept for
   machines without it, retired here on 2026-09-28. Once at login: if the Docker engine is unreachable it runs
   `colima start` (Homebrew's colima is not a login service by default, so nothing came back after a
@@ -281,7 +281,7 @@ that too. `./scripts/install-launchd.sh remove` uninstalls them all.
 ### Agents, and why the important ones are daemons
 
 A LaunchAgent only loads once somebody logs in. On **2026-09-28** this Mac rebooted to the login window and
-nobody noticed for three hours: `infer.offbyone.ai` returned 502 the whole time, while the Cloudflare tunnels
+nobody noticed for three hours: the public inference endpoint returned 502 the whole time, while the Cloudflare tunnels
 and colima — already a daemon — carried on as if nothing was wrong. From a Background session (ssh, or an
 agent shell) you cannot start a user agent at all: `launchctl bootstrap gui/<uid>` answers *"Domain does not
 support specified action"*, and a GUI app cannot be launched either.
@@ -293,7 +293,7 @@ set — launchd gives a daemon neither, and as root they would read `/var/root` 
 |---|---|
 | `dev.private-ai-stack.omlx` | the engine, `omlx serve`. Metal works fine from a daemon — verified generating with nobody logged in |
 | `dev.private-ai-stack.infer-gateway` | the key gateway in front of it |
-| `com.offbyone.colima` | the Docker VM (predates these) |
+| your own colima daemon | the Docker VM; not part of this repo |
 | host-metrics, keepalive, deployer, backup | `./scripts/install-daemons.sh go` |
 
 The installer also picks up `local/launchd/daemons/*.plist`, the gitignored overlay, so jobs belonging to
@@ -335,9 +335,9 @@ COLIMA_DOCTOR_STATE=$(mktemp -d) COLIMA_DOCTOR_FORCE="drill" ./scripts/colima-do
 ```
 
 A drill forces only the first diagnosis; the restart and the check afterwards are real, or it proves
-nothing. **Run for real on 2026-09-18:** 60 s end to end, `voice.jfay.dev` returned non-200 for **40 s**,
-all 16 containers came back, and `captcha-pg` — which has no restart policy and stayed down after the real
-outage in September — was started by the script. A drill uses a throwaway state directory so it does not
+nothing. **Run for real on 2026-09-18:** 60 s end to end, the public voice demo returned non-200 for **40 s**,
+all 16 containers came back, and one container that has no restart policy, and stayed down after the real
+outage in September, was started by the script. A drill uses a throwaway state directory so it does not
 spend the cooldown that a genuine failure needs.
 
 One bug worth keeping in mind, found while testing it: `colima status | grep -q running` is wrong.
