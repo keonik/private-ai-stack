@@ -6,7 +6,7 @@
 #   sudo ./scripts/install-daemons.sh remove
 #
 # Why: a LaunchAgent only loads once somebody logs in. On 2026-09-28 this Mac rebooted to the login window
-# and infer.offbyone.ai was down for three hours while the tunnels and colima — already a daemon — carried
+# and the public endpoint was down for three hours while the tunnels and colima — already a daemon — carried
 # on. These jobs run as the user whose files they touch, with HOME set, because launchd gives a daemon
 # neither; running them as root would read /var/root and write logs nobody reads.
 set -euo pipefail
