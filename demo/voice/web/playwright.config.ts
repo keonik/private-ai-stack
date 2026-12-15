@@ -11,7 +11,7 @@ export default defineConfig({
   projects: [
     { name: "chromium", use: { browserName: "chromium", launchOptions: { args: fakeMedia } } },
     // The fake-microphone flags are Chromium's, so WebKit runs the specs that need no microphone input.
-    { name: "webkit", use: { browserName: "webkit" }, testMatch: /(ui|visual)\.spec\.ts/ },
+    { name: "webkit", use: { browserName: "webkit" }, testMatch: /(ui|visual|focus)\.spec\.ts/ },
   ],
   reporter: [["list"]],
 });
