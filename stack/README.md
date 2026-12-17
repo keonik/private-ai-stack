@@ -273,7 +273,7 @@ reports and 30 animal matches; `admin` → everything; file removed → unrestri
 
 - `dev.private-ai-stack.deployer` — every minute, builds and swaps in any app whose branch moved.
   See [deployer/README.md](deployer/README.md).
-- `dev.private-ai-stack.host-metrics` — the host exporter Prometheus scrapes on :9419.
+- `dev.private-ai-stack.host-metrics` — the host exporter Prometheus scrapes on :9419 (bound to loopback; set `HOST_METRICS_BIND` to widen).
 
 Note that the engine is shared with anything else on the machine that uses Docker, so these agents start
 that too. `./scripts/install-launchd.sh remove` uninstalls them all.
@@ -497,7 +497,7 @@ Two paths macOS will not let into the Docker VM at all, whatever you mount: `~/D
 
 A container on macOS sees the Linux VM Docker runs in, not the Mac, so disk and memory for the machine
 come from `observability/host-metrics/exporter.py`, which runs on the host under launchd (installed by
-`install-launchd.sh` along with the other agents) and serves `:9419`.
+`install-launchd.sh` along with the other agents) and serves `:9419` on loopback only (`HOST_METRICS_BIND` overrides), which Colima containers still reach as `host.docker.internal`.
 
 The "The Mac" dashboard row shows disk used and free, memory, swap, load per core, and how much disk the
 Docker VM is spending on images. Memory follows Activity Monitor's definition — app plus wired plus

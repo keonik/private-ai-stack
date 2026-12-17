@@ -1,4 +1,4 @@
-"""Disk, memory and load for the Mac itself, in Prometheus format on :9419.
+"""Disk, memory and load for the Mac itself, in Prometheus format on 127.0.0.1:9419 (HOST_METRICS_BIND to change).
 
 A container cannot see macOS — it sees the Linux VM Docker runs in — so this runs on the host under
 launchd (see launchd/dev.private-ai-stack.host-metrics.plist). Standard library only, and written for
@@ -16,6 +16,7 @@ import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 PORT = int(os.environ.get("PORT", "9419"))
+BIND = os.environ.get("HOST_METRICS_BIND", "127.0.0.1")  # loopback: Colima containers still reach it via host.docker.internal
 MOUNTS = [m for m in os.environ.get("MOUNTS", "/").split(",") if m]  # add mounts comma-separated
 
 
@@ -113,4 +114,4 @@ class H(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    HTTPServer(("0.0.0.0", PORT), H).serve_forever()
+    HTTPServer((BIND, PORT), H).serve_forever()
