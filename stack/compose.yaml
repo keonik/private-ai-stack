@@ -76,7 +76,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     healthcheck:
-      test: ["CMD", "/app/gomodel", "-health"]
+      test: ["CMD", "/gomodel", "--health"]
       interval: 10s
       timeout: 5s
       retries: 10
