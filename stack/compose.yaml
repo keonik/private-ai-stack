@@ -59,6 +59,28 @@ services:
       retries: 30
       start_period: 40s
 
+  gomodel:
+    image: enterpilot/gomodel:0.2.14
+    profiles: ["gomodel"]
+    restart: unless-stopped
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?set LITELLM_MASTER_KEY in .env}
+      OMLX_BASE_URL: ${OMLX_BASE_URL:-http://host.docker.internal:8000/v1}
+      OMLX_API_KEY: ${OMLX_API_KEY:-unused}
+      QWEN_BASE_URL: ${QWEN_BASE_URL:-${OMLX_BASE_URL:-http://host.docker.internal:8000/v1}}
+    volumes:
+      - ./gomodel/config.yaml:/app/config/config.yaml:ro
+      - gomodel_data:/app/data
+    ports:
+      - "127.0.0.1:${GOMODEL_PORT:-4001}:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "/app/gomodel", "-health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
   open-webui:
     image: ghcr.io/open-webui/open-webui:v0.14.0
     restart: unless-stopped
@@ -247,6 +269,7 @@ services:
 
 volumes:
   postgres_data:
+  gomodel_data:
   open_webui_data:
   ollama_data:
   prometheus_data:

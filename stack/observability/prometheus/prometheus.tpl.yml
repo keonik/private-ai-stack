@@ -8,6 +8,8 @@ scrape_configs:
     metrics_path: /metrics/
     authorization: { credentials: "__LITELLM_KEY__" }
     static_configs: [{ targets: ["litellm:4000"] }]
+  - job_name: gomodel
+    static_configs: [{ targets: ["gomodel:8080"] }]
   - job_name: rag-ingest
     static_configs: [{ targets: ["rag-ingest:8080"] }]
   - job_name: docker

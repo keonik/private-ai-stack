@@ -102,6 +102,18 @@ Send both. Each backend ignores the other's flag, and LiteLLM forwards both.
 The reranker in `../rag` does exactly this. Forgetting it does not error — it
 silently burns the token budget on reasoning and returns an empty answer.
 
+## Trying GoModel beside LiteLLM
+
+GoModel is a Go gateway that idles at about 50 MiB where LiteLLM holds 1.2 GiB ([decision](../wiki/decision-gomodel-gateway.md)). It is off by default and shares no port with LiteLLM.
+
+```sh
+docker compose --profile gomodel up -d gomodel
+./scripts/import-litellm-keys.sh
+curl -s localhost:${GOMODEL_PORT:-4001}/v1/models -H "Authorization: Bearer $LITELLM_MASTER_KEY"
+```
+
+`gomodel/config.yaml` holds the providers, model names and rate limits. `import-litellm-keys.sh` copies LiteLLM's live keys by hash, so clients keep their tokens. `new-gomodel-key.sh <alias> [rpm]` issues a new one. The Grafana "gateway" dashboard reads its metrics.
+
 ## Why these pieces
 
 - **LiteLLM** as the single choke point: keys, budgets, audit, and backend

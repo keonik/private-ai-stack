@@ -11,6 +11,7 @@ Pages follow the [`wiki` skill](https://github.com/keonik/skills/blob/main/skill
 ## Decisions
 
 - [Backends and model names](decision-backends-and-model-names.md): LiteLLM as the only door, oMLX primary on a Mac, Ollama routes commented out, retired names kept as aliases.
+- [GoModel as the gateway](decision-gomodel-gateway.md): Replacing LiteLLM: GoModel at 53 MiB against 1.2 GiB, keys imported by hash, parity proven on a side-by-side instance.
 
 ## Recurring problems
 
