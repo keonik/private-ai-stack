@@ -274,6 +274,198 @@
      "isPaused": false
     },
     {
+     "uid": "pas-gateway-errors",
+     "title": "Gateway model requests failing",
+     "condition": "C",
+     "for": "0s",
+     "labels": {
+      "severity": "warning"
+     },
+     "annotations": {
+      "summary": "{{ $values.A.Value | printf \"%.0f\" }} model requests failed inside GoModel or oMLX in the last 10 minutes",
+      "description": "5xx only. Look at the gateway dashboard and `docker compose logs gomodel`; usually oMLX is down or wedged."
+     },
+     "data": [
+      {
+       "refId": "A",
+       "relativeTimeRange": {
+        "from": 600,
+        "to": 0
+       },
+       "datasourceUid": "prom",
+       "model": {
+        "refId": "A",
+        "expr": "sum(increase(gomodel_requests_total{status_code=~\"5..\"}[10m])) or vector(0)",
+        "instant": true,
+        "intervalMs": 15000,
+        "maxDataPoints": 100
+       }
+      },
+      {
+       "refId": "C",
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "C",
+        "type": "threshold",
+        "expression": "A",
+        "conditions": [
+         {
+          "evaluator": {
+           "type": "gt",
+           "params": [
+            3
+           ]
+          },
+          "operator": {
+           "type": "and"
+          },
+          "query": {
+           "params": [
+            "A"
+           ]
+          },
+          "reducer": {
+           "type": "last"
+          },
+          "type": "query"
+         }
+        ]
+       }
+      }
+     ],
+     "noDataState": "OK",
+     "execErrState": "Error",
+     "isPaused": false
+    },
+    {
+     "uid": "pas-gateway-slow",
+     "title": "Gateway chat p95 latency over 2 minutes",
+     "condition": "C",
+     "for": "10m",
+     "labels": {
+      "severity": "warning"
+     },
+     "annotations": {
+      "summary": "Chat p95 is {{ $values.A.Value | printf \"%.0f\" }} s",
+      "description": "Sustained slowness: a batch job is sharing the GPU, or the model is swapping."
+     },
+     "data": [
+      {
+       "refId": "A",
+       "relativeTimeRange": {
+        "from": 600,
+        "to": 0
+       },
+       "datasourceUid": "prom",
+       "model": {
+        "refId": "A",
+        "expr": "histogram_quantile(0.95, sum by (le) (rate(gomodel_request_duration_seconds_bucket{endpoint=\"/chat/completions\"}[15m])))",
+        "instant": true,
+        "intervalMs": 15000,
+        "maxDataPoints": 100
+       }
+      },
+      {
+       "refId": "C",
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "C",
+        "type": "threshold",
+        "expression": "A",
+        "conditions": [
+         {
+          "evaluator": {
+           "type": "gt",
+           "params": [
+            120
+           ]
+          },
+          "operator": {
+           "type": "and"
+          },
+          "query": {
+           "params": [
+            "A"
+           ]
+          },
+          "reducer": {
+           "type": "last"
+          },
+          "type": "query"
+         }
+        ]
+       }
+      }
+     ],
+     "noDataState": "OK",
+     "execErrState": "Error",
+     "isPaused": false
+    },
+    {
+     "uid": "pas-gateway-breaker",
+     "title": "Gateway circuit breaker open",
+     "condition": "C",
+     "for": "2m",
+     "labels": {
+      "severity": "critical"
+     },
+     "annotations": {
+      "summary": "A provider's circuit breaker has been open for 2 minutes",
+      "description": "GoModel stopped sending to that backend after repeated failures. Check the backend, then the gateway logs."
+     },
+     "data": [
+      {
+       "refId": "A",
+       "relativeTimeRange": {
+        "from": 600,
+        "to": 0
+       },
+       "datasourceUid": "prom",
+       "model": {
+        "refId": "A",
+        "expr": "count(gomodel_circuit_breaker_state == 2) or vector(0)",
+        "instant": true,
+        "intervalMs": 15000,
+        "maxDataPoints": 100
+       }
+      },
+      {
+       "refId": "C",
+       "datasourceUid": "__expr__",
+       "model": {
+        "refId": "C",
+        "type": "threshold",
+        "expression": "A",
+        "conditions": [
+         {
+          "evaluator": {
+           "type": "gt",
+           "params": [
+            0
+           ]
+          },
+          "operator": {
+           "type": "and"
+          },
+          "query": {
+           "params": [
+            "A"
+           ]
+          },
+          "reducer": {
+           "type": "last"
+          },
+          "type": "query"
+         }
+        ]
+       }
+      }
+     ],
+     "noDataState": "OK",
+     "execErrState": "Error",
+     "isPaused": false
+    },
+    {
      "uid": "pas-rag-ingest-errors",
      "title": "Document ingest errors",
      "condition": "C",
