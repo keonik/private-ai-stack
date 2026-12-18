@@ -230,6 +230,36 @@ V.append(ts("Smart Turn inference p50 / p95", [{"expr": Q(0.5, "voice_smart_turn
 V.sort(key=lambda d: (d["gridPos"]["y"], d["gridPos"]["x"]))
 (OUT / "voice.json").write_text(json.dumps(dashboard("pas-voice", "Private AI stack — voice demo", V, ["private-ai-stack", "voice"], frm="now-24h"), indent=1))
 
+_id = 200
+G = []
+_y = [0]
+G.append(row("Gateway traffic (GoModel /metrics)", 0)); _y[0] = 1
+CHAT = 'endpoint="/chat/completions"'
+G.append(stat("Requests in flight", "sum(gomodel_requests_in_flight)", at(4, 4, 0), "short", decimals=0))
+G.append(stat("5xx in the last hour", 'sum(increase(gomodel_requests_total{status_code=~"5.."}[1h])) or vector(0)', at(4, 4, 4), "short", decimals=0,
+              thresholds={"mode": "absolute", "steps": [{"color": "green", "value": None}, {"color": "orange", "value": 1}, {"color": "red", "value": 4}]}))
+G.append(stat("Open circuit breakers", "count(gomodel_circuit_breaker_state == 2) or vector(0)", at(4, 4, 8), "short", decimals=0,
+              thresholds={"mode": "absolute", "steps": [{"color": "green", "value": None}, {"color": "red", "value": 1}]}))
+G.append(stat("Dropped usage entries", "sum(increase(gomodel_usage_entries_dropped_total[1h])) or vector(0)", at(4, 4, 12), "short", decimals=0,
+              thresholds={"mode": "absolute", "steps": [{"color": "green", "value": None}, {"color": "red", "value": 1}]}))
+G.append(stat("Gateway up", 'min(up{job="gomodel"})', at(4, 4, 16), "short", decimals=0,
+              mappings=[{"type": "value", "options": {"0": {"text": "DOWN", "color": "red"}, "1": {"text": "up", "color": "green"}}}]))
+G.append(stat("Cost today", "sum(increase(gomodel_provider_cost_usd_total[24h]))", at(4, 4, 20), "currencyUSD", decimals=4)); _y[0] += 4
+G.append(ts("Requests per minute, by model", ["sum by (model) (rate(gomodel_requests_total[5m])) * 60"], at(8, 8, 0), "reqpm", legend="{{model}}", stack=True))
+G.append(ts("Latency p50 / p95, chat", [f'histogram_quantile(0.5, sum by (le, model) (rate(gomodel_request_duration_seconds_bucket{{{CHAT}}}[10m])))',
+                                       {"expr": f'histogram_quantile(0.95, sum by (le, model) (rate(gomodel_request_duration_seconds_bucket{{{CHAT}}}[10m])))', "legendFormat": "p95 {{model}}"}],
+            at(8, 8, 8), "s", legend="p50 {{model}}"))
+G.append(ts("Tokens per minute", ['sum by (token_type) (rate(gomodel_tokens_total[5m])) * 60'], at(8, 8, 16), "short", legend="{{token_type}}", stack=True)); _y[0] += 8
+G.append(ts("Failed requests per minute", ['sum by (model, status_code) (rate(gomodel_requests_total{status_type!="success"}[5m])) * 60 or vector(0)'], at(8, 6, 0), "reqpm", legend="{{model}} {{status_code}}"))
+G.append(ts("In flight, by endpoint", ["sum by (endpoint) (gomodel_requests_in_flight)"], at(8, 6, 8), "short", legend="{{endpoint}}"))
+G.append(ts("Mean seconds per request, by endpoint", ['sum by (endpoint) (rate(gomodel_request_duration_seconds_sum[10m])) / sum by (endpoint) (rate(gomodel_request_duration_seconds_count[10m]))'], at(8, 6, 16), "s", legend="{{endpoint}}")); _y[0] += 6
+G.append(row("Who used what", _y[0])); _y[0] += 1
+G.append(ts("Requests per hour, by key", ['sum by (auth_key) (increase(gomodel_caller_requests_total[1h]))'], at(12, 8, 0), "short", legend="{{auth_key}}", stack=True,
+            desc="Needs metrics.caller_dimensions.auth_key in gomodel/config.yaml. The key's name, never its secret."))
+G.append(ts("Tokens per hour, by key", ['sum by (auth_key, token_type) (increase(gomodel_tokens_total[1h]))'], at(12, 8, 12), "short", legend="{{auth_key}} {{token_type}}", stack=True))
+G.sort(key=lambda d: (d["gridPos"]["y"], d["gridPos"]["x"]))
+(OUT / "gateway.json").write_text(json.dumps(dashboard("pas-gateway", "Private AI stack — gateway", G, ["private-ai-stack"]), indent=1))
+
 # ------------------------------------------------------------------ local overlay
 # Anything else on this machine that you want dashboards for lives outside this repo: drop a
 # build_*_local.py in stack/local/ (gitignored) and it runs here with the same helpers, writing to
