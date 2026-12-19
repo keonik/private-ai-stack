@@ -1022,7 +1022,7 @@ export default function Voice() {
         </h1>
         <p className="max-w-[52ch] text-muted-foreground">
           Start the conversation and just speak. It notices when you stop, answers, and listens again.
-          Everything happens on one machine in an office in Ohio, and nothing is kept.
+          Everything happens on one machine, and nothing is kept.
         </p>
       </header>
 
