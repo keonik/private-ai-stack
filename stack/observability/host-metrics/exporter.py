@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 PORT = int(os.environ.get("PORT", "9419"))
 BIND = os.environ.get("HOST_METRICS_BIND", "127.0.0.1")  # loopback: Colima containers still reach it via host.docker.internal
-MOUNTS = [m for m in os.environ.get("MOUNTS", "/").split(",") if m]  # add mounts comma-separated
+MOUNTS = [m for m in os.environ.get("MOUNTS", "/").split(",") if m]
 
 
 def sh(cmd):

@@ -55,7 +55,7 @@ def fit(rows: list[tuple[dict, str]]) -> tuple[float, float, float]:
         return ece(pairs)
 
     best, best_e = 1.0, score(1.0)
-    for t in [x / 20 for x in range(10, 101)]:            # 0.5 .. 5.0
+    for t in [x / 20 for x in range(10, 101)]:
         if (e := score(t)) < best_e:
             best, best_e = t, e
     for t in [best + d / 200 for d in range(-10, 11)]:

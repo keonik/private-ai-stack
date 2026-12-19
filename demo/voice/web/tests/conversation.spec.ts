@@ -87,7 +87,7 @@ test("the slowest realistic engine fills the wait instead of leaving silence", a
     const cells = await rows(page).first().locator("td").allTextContents();
     console.log("qwen3-tts row:", cells.join(" | "));
     expect(cells[1]).toContain("qwen3");
-    expect(Number(cells[5])).toBeLessThan(2.5);                       // filler heard
+    expect(Number(cells[5])).toBeLessThan(2.5);
     // The answer starts, eventually: how long a whole reply takes on this engine depends on what else the
     // machine has resident, so that is not a deadline this test should own.
     await expect(rows(page).first().locator("td").nth(6)).toHaveText(/\d/, { timeout: 120_000 });

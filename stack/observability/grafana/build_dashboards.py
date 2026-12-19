@@ -86,7 +86,6 @@ def dashboard(uid, title, panels, tags, refresh="30s", frm="now-6h"):
             "templating": {"list": []}, "annotations": {"list": []}}
 
 
-# ------------------------------------------------------------------ overview
 # Layout uses a running y cursor so panels can be added or reordered without renumbering everything.
 P = []
 _y = [0]
@@ -166,7 +165,6 @@ P.append(logs("Errors and warnings across every container", '{container=~".+"} |
 P.sort(key=lambda d: (d["gridPos"]["y"], d["gridPos"]["x"]))
 (OUT / "overview.json").write_text(json.dumps(dashboard("pas-overview", "Private AI stack — overview", P, ["private-ai-stack"]), indent=1))
 
-# ------------------------------------------------------------------ rag
 _id = 100
 R = []
 R.append(row("Index", 0))
@@ -191,7 +189,6 @@ R.append(row("Logs", 20))
 R.append(logs("rag-ingest", '{service="rag-ingest"} != "GET /metrics" != "GET /health"', (0, 21, 24, 10)))
 (OUT / "rag.json").write_text(json.dumps(dashboard("pas-rag", "Private AI stack — RAG service", R, ["private-ai-stack"]), indent=1))
 
-# ------------------------------------------------------------------ voice demo
 # Scraped from the voice demo's /metrics: how real conversations feel, not how the tests say they should.
 _id = 200
 V = []
@@ -260,7 +257,6 @@ G.append(ts("Tokens per hour, by key", ['sum by (auth_key, token_type) (increase
 G.sort(key=lambda d: (d["gridPos"]["y"], d["gridPos"]["x"]))
 (OUT / "gateway.json").write_text(json.dumps(dashboard("pas-gateway", "Private AI stack — gateway", G, ["private-ai-stack"]), indent=1))
 
-# ------------------------------------------------------------------ local overlay
 # Anything else on this machine that you want dashboards for lives outside this repo: drop a
 # build_*_local.py in stack/local/ (gitignored) and it runs here with the same helpers, writing to
 # its own folder under dashboards/. Nothing private has to be committed to be monitored.

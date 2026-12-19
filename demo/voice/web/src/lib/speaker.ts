@@ -145,7 +145,6 @@ export function createSpeaker(el: HTMLAudioElement) {
     get playingKind() {
       return current?.kind ?? null;
     },
-    /** Loudness of what is playing, ~now, 0..1. */
     level(ahead = 0) {
       if (!current?.env) return current ? 0.08 : 0;
       return current.env[Math.floor((el.currentTime + ahead) / 0.046)] ?? 0;

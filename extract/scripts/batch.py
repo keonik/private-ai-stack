@@ -59,7 +59,7 @@ def main() -> None:
             try:
                 d = json.loads(side.read_text())
                 if d.get("model") == MODEL:
-                    return False  # already done by this model
+                    return False
                 return any(d.get("fields", {}).get(k) == v for k, v in where.items())
             except Exception:
                 return True

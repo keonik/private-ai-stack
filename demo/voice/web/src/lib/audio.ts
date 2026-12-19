@@ -245,7 +245,7 @@ export function encodeWav(blocks: Float32Array[], frames: number, inRate: number
  */
 export function envelopeOf(buf: ArrayBuffer): { env: number[]; seconds: number } | null {
   const dv = new DataView(buf);
-  if (dv.getUint32(0, false) !== 0x52494646) return null; // "RIFF"
+  if (dv.getUint32(0, false) !== 0x52494646) return null;
   let off = 12;
   let rate = 24_000;
   let channels = 1;

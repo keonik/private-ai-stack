@@ -22,7 +22,6 @@ test.use({
 
 const sse = (...events: object[]) => events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join("");
 
-/** Opens the page, speaks the fixture into it and waits for the stubbed turn to show. */
 async function speak(page: Page, url: string) {
   await page.addInitScript(() => {
     localStorage.setItem("lab", JSON.stringify({ reply: "eager", barge: "off", fillers: "off", endOfTurn: 700,

@@ -31,7 +31,6 @@ from pypdf import PdfReader
 from rank_bm25 import BM25Okapi
 from watchfiles import awatch
 
-# ---------------------------------------------------------------- config
 LITELLM_BASE_URL = os.environ.get("LITELLM_BASE_URL", "http://litellm:4000/v1")
 LITELLM_API_KEY = os.environ.get("LITELLM_API_KEY", "")
 EMBED_MODEL = os.environ.get("EMBED_MODEL", "local/embed")
@@ -59,17 +58,16 @@ _db = lancedb.connect(str(INDEX_DIR))
 _bm25: BM25Okapi | None = None
 _bm25_ids: list[str] = []
 _src_chunks: dict[str, list[str]] = {}
-_doc_ids: set[str] = set()  # content hashes already indexed
-_bm25_src: list[str] = []   # source per BM25 row, for filtered search
+_doc_ids: set[str] = set()
+_bm25_src: list[str] = []
 META_SUFFIX = ".meta.json"  # sidecar written by extract/scripts/batch.py: {"source", "fields": {...}, "review": [...]}
 DOC_SUFFIXES = {".pdf", ".txt", ".md"}
-_meta: dict[str, dict] = {}  # source filename -> sidecar
-_sources: set[str] = set()   # exact source filenames in the index
+_meta: dict[str, dict] = {}
+_sources: set[str] = set()
 ACL_FILE = Path(os.environ.get("ACL_FILE", "/data/acl.json"))  # optional per-group document scoping
 _acl_cache: tuple[float, dict | None] = (0.0, None)
 _lock = asyncio.Lock()
 
-# ---------------------------------------------------------------- metrics (scraped by the observability profile)
 M_REQ = Counter("rag_requests_total", "HTTP requests", ["endpoint", "status"])
 M_LAT = Histogram("rag_request_seconds", "Request latency", ["endpoint"], buckets=(0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60, 120))
 M_EMBED = Histogram("rag_embed_seconds", "Embedding call latency", buckets=(0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30))
@@ -80,7 +78,6 @@ M_DOCS_FIELDS = Gauge("rag_documents_with_fields", "Documents with an extracted-
 M_HITS = Histogram("rag_search_hits", "Hits returned per search/query", buckets=(0, 1, 2, 4, 6, 10, 20))
 
 
-# ---------------------------------------------------------------- helpers
 def _audit(event: str, **kw: Any) -> None:
     rec = {"ts": time.time(), "event": event, **kw}
     with AUDIT_LOG.open("a") as f:
@@ -396,7 +393,6 @@ async def hybrid_search(q: str, k: int, flt: dict | None = None, scope: set[str]
              "fields": _meta.get(by_id[i]["source"], {}).get("fields")} for i in top if i in by_id]
 
 
-# ---------------------------------------------------------------- API
 @app.middleware("http")
 async def _metrics_mw(request: Request, call_next):
     ep = request.url.path

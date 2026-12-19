@@ -26,7 +26,7 @@ test("the voice selector opens, searches and selects", async ({ page }) => {
 
   await trigger.click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toBeVisible();                       // this is what was broken
+  await expect(dialog).toBeVisible();
   await expect(dialog.getByPlaceholder(/search/i)).toBeVisible();
   await expect(dialog.getByRole("option")).not.toHaveCount(0);
 
@@ -36,7 +36,7 @@ test("the voice selector opens, searches and selects", async ({ page }) => {
   await option.click();
 
   await expect(dialog).toBeHidden();
-  await expect(trigger).not.toHaveText(before ?? "");       // the choice actually took
+  await expect(trigger).not.toHaveText(before ?? "");
 });
 
 test("the microphone selector opens", async ({ page }) => {
@@ -53,7 +53,7 @@ test("a typed message is answered without touching the microphone", async ({ pag
   const box = page.getByRole("textbox", { name: /type a message/i });
   await box.fill("What is the capital of France? Answer in one short sentence.");
   await page.getByRole("button", { name: /^send$/i }).click();
-  await expect(box).toHaveValue("");                                  // cleared on send
+  await expect(box).toHaveValue("");
   await expect(page.getByText(/capital of France/i).first()).toBeVisible({ timeout: 10_000 });
   await expect(page.getByText(/paris/i).first()).toBeVisible({ timeout: 40_000 });
   // The conversation pane scrolls rather than growing the page.
