@@ -30,7 +30,7 @@ Run against the live oMLX backend on a spare port, with `keonik/private-ai-stack
 - Time to first token and seconds per output token have no metric. The Postgres spend-log panels have no equivalent; usage is in GoModel's own store, reachable through `/admin/usage/*`.
 - Budgets reset every period. The `pi` key's $50 lifetime budget does not carry over; local models cost nothing.
 - The data directory holds keys, usage and request logs, so it needs a volume. A container without one lost its imported keys on restart.
-- `image` (`z-image-turbo`) logs a 502 on start when its engine is not running.
+- 2026-12-18: `image` (`z-image-turbo`) logged a 502 on start because its engine was not running. Superseded the same day: the model and its engine were removed from LiteLLM and GoModel.
 
 ## Rollout
 

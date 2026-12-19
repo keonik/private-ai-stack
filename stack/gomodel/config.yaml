@@ -14,12 +14,6 @@ metrics:
     auth_key: true
     user_path: true
 providers:
-  image:
-    type: openai
-    api_key: none
-    base_url: http://host.docker.internal:8095/v1
-    models:
-      - id: z-image-turbo
   qwen:
     type: openai
     api_key: ${OMLX_API_KEY}
@@ -94,10 +88,6 @@ virtual_models:
     targets:
       - provider: omlx
         model: embeddinggemma-300m
-  - source: z-image-turbo
-    targets:
-      - provider: image
-        model: z-image-turbo
   - source: local/tts
     targets:
       - provider: omlx
