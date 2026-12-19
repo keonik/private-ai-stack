@@ -95,7 +95,6 @@ OUT.write_text(json.dumps({"apiVersion": 1,
     {"orgId": 1, "name": "private-ai-stack", "folder": "Private AI stack", "interval": "1m", "rules": RULES}]}, indent=1))
 print(f"wrote {OUT.name}: {len(RULES)} stack rules, {len(RETIRED)} retired")
 
-# ---- local overlay ----
 # Alerts for anything else on this machine live outside this repo: an alerts_*_local.py in
 # stack/local/ (gitignored) writes its own rules-*.yml next to this one. Grafana provisions every
 # file in the alerting directory, so nothing private is committed to be paged about.

@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Mint an access code for the voice demo and put it live.
-#
 #   ./new-code.sh alex            # make a code for "alex"
 #   ./new-code.sh alex K7QF3M2X   # or choose one
 #   ./new-code.sh --list          # who has a code
@@ -13,7 +11,7 @@
 set -euo pipefail
 ENV_FILE=${DEMO_ENV_FILE:-$HOME/.config/deployer/env/voice-demo.env}
 DEPLOYER=${DEPLOYER:-$HOME/private-ai-stack/stack/deployer/deployer.py}
-SITE=${DEMO_URL:-<set DEMO_URL>}  # the address testers open
+SITE=${DEMO_URL:-<set DEMO_URL>}
 
 current() { (grep -E '^DEMO_PASSES=' "$ENV_FILE" 2>/dev/null || true) | head -1 | cut -d= -f2-; }
 without() { (current | tr ',' '\n' | grep -v -E "^$1:" || true) | grep -v '^$' | paste -sd, -; }

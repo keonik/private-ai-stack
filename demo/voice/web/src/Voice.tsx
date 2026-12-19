@@ -660,7 +660,6 @@ export default function Voice() {
   const turnRef = useRef(handleTurn);
   turnRef.current = handleTurn;
 
-  // ---- Talking over the reply, the "smart" way -------------------------------------------------------------
   // The cloud models this copies decide inside the model whether overlap is "mm-hmm" or "stop". Nothing open
   // does that, so it is rebuilt from parts: turn the reply down at once, let the sound finish, transcribe it,
   // and only stop for real words — or for any sound that goes on long enough to be one.

@@ -22,7 +22,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 SOCK = os.environ.get("DOCKER_SOCK", "/var/run/docker.sock")
 INTERVAL = float(os.environ.get("INTERVAL", "15"))
-PROJECT = os.environ.get("COMPOSE_PROJECT", "")  # only this compose project when set
+PROJECT = os.environ.get("COMPOSE_PROJECT", "")
 
 
 class UnixConn(http.client.HTTPConnection):
@@ -133,7 +133,7 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def log_message(self, *a):  # quiet
+    def log_message(self, *a):
         pass
 
 

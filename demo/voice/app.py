@@ -86,7 +86,7 @@ MAX_AUDIO_BYTES = 4 * 1024 * 1024   # ~2 minutes of 16 kHz mono WAV
 MAX_TEXT = 400
 # A conversation turn costs three requests, so the old 20 allowed about six turns per five minutes —
 # and a tester clicking through voice previews hit it long before that.
-PER_IP = (45, 300)                   # 45 requests per 5 minutes per address
+PER_IP = (45, 300)
 PASS_LIMIT = (300, 300)              # per pass holder: generous, but a leaked link still cannot run the GPU flat out
 
 # Tester passes: DEMO_PASSES="alex:<token>,friend:<token>". A pass lifts the per-address limit and the
@@ -373,7 +373,6 @@ def backchannel_verdict(text: str, said: str = "") -> str:
     return "interrupt"
 
 
-# ---------------------------------------------------------------------------------------------------------
 # Metrics, for Prometheus. Only numbers and enums: no transcripts, no voices, no addresses — the page promises
 # nothing is kept, and a latency histogram does not need to know what anyone said.
 class _Hist:
@@ -752,7 +751,6 @@ async def speak(request: Request, payload: dict) -> Response:
                     headers={"X-Synthesis-Seconds": str(round(time.time() - t0, 2))})
 
 
-# ---------------------------------------------------------------------------------------------------------
 # Fillers: a few short phrases per voice, synthesised once and served from memory like the previews. The
 # page plays one only when the real answer is slow to start, so on a fast turn you never hear one.
 FILLERS = ["Hmm, let me think.", "Okay, so.", "Right.", "Good question.", "Let's see."]
@@ -852,7 +850,6 @@ def metrics(request: Request) -> Response:
     return Response(render_metrics(), media_type="text/plain; version=0.0.4")
 
 
-# ---------------------------------------------------------------------------------------------------------
 # One request per turn: transcribe, answer, speak, streamed back as server-sent events.
 #
 # In "stream" mode the answer is cut into sentences as the model writes it and each sentence goes to speech
@@ -1032,7 +1029,7 @@ async def talk(request: Request, meta: str = Form("{}"), audio: UploadFile | Non
                                 delta = (json.loads(line[5:])["choices"] or [{}])[0].get("delta") or {}
                             except (ValueError, KeyError, IndexError):
                                 continue
-                            piece = delta.get("content") or ""  # never reasoning_content
+                            piece = delta.get("content") or ""
                             if not piece:
                                 continue
                             if first:

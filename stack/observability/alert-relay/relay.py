@@ -36,7 +36,7 @@ def send(title: str, body: str, severity: str, status: str, link: str) -> None:
     elif "discord.com" in URL or "discordapp.com" in URL:
         data = json.dumps({"content": f"**{title}**\n{body}" + (f"\n{link}" if link else "")}).encode()
         headers = {"Content-Type": "application/json"}
-    else:  # ntfy
+    else:
         data = body.encode()
         headers = {"Title": title, "Tags": EMOJI.get(status, "bell"),
                    "Priority": PRIORITY.get(severity, "3") if status == "firing" else "2"}
@@ -82,7 +82,7 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(f"{n}\n".encode())
 
-    def do_GET(self):  # health
+    def do_GET(self):
         self.send_response(200)
         self.end_headers()
         self.wfile.write(b"ok\n")

@@ -83,7 +83,7 @@ class App:
         self.health = c.get("health", "/")
         self.health_timeout = int(c.get("health_timeout", 90))
         self.env_file = Path(os.path.expanduser(c["env_file"])) if c.get("env_file") else None
-        self.watch = [w.strip("/") for w in c.get("watch", [])]  # only these paths trigger a rebuild
+        self.watch = [w.strip("/") for w in c.get("watch", [])]
         self.docker_args = list(c.get("docker_args", []))
         self.enabled = c.get("enabled", True)
         self.dir = DATA / self.name
@@ -105,7 +105,6 @@ class App:
         s.update(changes, updated_at=time.strftime("%Y-%m-%dT%H:%M:%S%z"))
         self.state_file.write_text(json.dumps(s, indent=1))
 
-    # ---- git ---------------------------------------------------------------------------------------------
     def remote_head(self, ref: str | None = None) -> str:
         ref = ref or self.branch
         if len(ref) >= 7 and all(ch in "0123456789abcdef" for ch in ref.lower()):
@@ -151,7 +150,6 @@ class App:
             raise RuntimeError(f"git archive {sha[:12]} {self.context} failed")
         return out / self.context
 
-    # ---- docker ------------------------------------------------------------------------------------------
     def start(self, name: str, image: str, publish: int, restart: bool) -> None:
         run(["docker", "rm", "-f", name], check=False)
         cmd = ["docker", "run", "-d", "--name", name, "-p", f"127.0.0.1:{publish}:{self.port}",
@@ -180,7 +178,6 @@ class App:
         r = run(["docker", "logs", "--tail", str(n), name], check=False)
         return (r.stdout + r.stderr).strip()[-2000:]
 
-    # ---- the deploy ----------------------------------------------------------------------------------------
     def deploy(self, sha: str, reason: str) -> bool:
         short = sha[:12]
         LOGS.mkdir(parents=True, exist_ok=True)

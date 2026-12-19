@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# One-screen status of every service. Exit non-zero if anything is down.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 set -a; [ -f .env ] && . ./.env; set +a
