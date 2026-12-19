@@ -42,7 +42,6 @@ def main(gp_path: str, inbox: str) -> None:
         a, b = (f.get("report_number") or "").strip().upper(), (g.get("reportNumber") or "").strip().upper()
         exact["report_number"][a == b] += 1
         if a != b: misses["report_number"].append((d["source"], a, b))
-        # date/time: LLM gives local wall clock "MM/DD/YYYY HH:MM"; parser gives UTC ISO
         try:
             la = datetime.strptime(f.get("crash_datetime") or "", "%m/%d/%Y %H:%M").replace(tzinfo=ET)
             lb = datetime.fromisoformat(g["date"].replace("Z", "+00:00")).astimezone(ET)
@@ -55,7 +54,6 @@ def main(gp_path: str, inbox: str) -> None:
         ok = f.get("county_code") == g.get("countyCode")
         exact["county_code"][ok] += 1
         if not ok: misses["county_code"].append((d["source"], f.get("county_code"), g.get("countyCode")))
-        # officer: token overlap (parser keeps rank/badge, LLM writes "Last, First")
         na, nb = norm_name(f.get("officer_name")), norm_name(g.get("officerName"))
         ok = bool(na and nb) and (na <= nb or nb <= na or len(na & nb) >= 2)
         exact["officer_name"][ok] += 1

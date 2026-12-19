@@ -83,7 +83,7 @@ def collect() -> list[str]:
             tx = sum(n.get("tx_bytes", 0) for n in (s.get("networks") or {}).values())
             out.append(f"container_network_receive_bytes_total{{{lb}}} {rx}")
             out.append(f"container_network_transmit_bytes_total{{{lb}}} {tx}")
-        except Exception as e:  # a container may vanish mid-loop
+        except Exception as e:
             out.append(f'docker_stats_errors_total{{{lb}}} 1  # {type(e).__name__}')
     return out
 
@@ -108,7 +108,7 @@ def loop():
     while True:
         t0 = time.time()
         try:
-            if n % 10 == 0:  # ~every 2.5 minutes at the default interval
+            if n % 10 == 0:
                 try:
                     df = disk_usage()
                 except Exception:

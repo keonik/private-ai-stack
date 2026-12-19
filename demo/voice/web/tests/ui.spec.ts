@@ -1,8 +1,5 @@
 import { expect, test } from "@playwright/test";
 
-// These exist because three UI bugs shipped that could not be seen from a terminal: a dialog that never
-// opened, a mobile-silent reply, and a speech gate that only fired for a shout. A browser catches the
-// first class of those in two seconds.
 const APP = process.env.APP_URL ?? "http://localhost:8085";
 
 test("the page renders its controls", async ({ page }) => {
@@ -10,8 +7,6 @@ test("the page renders its controls", async ({ page }) => {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(APP);
   await expect(page.getByRole("button", { name: /start conversation/i })).toBeVisible();
-  // The model picker only exists when there is a choice to make: the list comes from the engine, and it
-  // is down to one model at the moment.
   const offered = (await (await page.request.get(`${APP}/api/models`)).json()).models.length;
   await expect(page.getByRole("combobox", { name: /chat model/i })).toHaveCount(offered > 1 ? 1 : 0);
   await expect(page.getByRole("combobox", { name: /sensitivity/i })).toBeVisible();
@@ -56,7 +51,6 @@ test("a typed message is answered without touching the microphone", async ({ pag
   await expect(box).toHaveValue("");
   await expect(page.getByText(/capital of France/i).first()).toBeVisible({ timeout: 10_000 });
   await expect(page.getByText(/paris/i).first()).toBeVisible({ timeout: 40_000 });
-  // The conversation pane scrolls rather than growing the page.
   const pane = page.locator("section[aria-label='Conversation'] div").first();
   expect(await pane.evaluate((el) => getComputedStyle(el).overflowY)).toBe("auto");
   expect(errors, `page errors: ${errors.join(" | ")}`).toHaveLength(0);
@@ -68,10 +62,9 @@ test("a code typed into the page lifts the limit", async ({ page }) => {
   await page.goto(APP);
   await expect(page.getByRole("button", { name: /have a code/i })).toBeVisible();
   await page.getByRole("button", { name: /have a code/i }).click();
-  await page.getByRole("textbox", { name: /access code/i }).fill(code!.toLowerCase());  // read forgivingly
+  await page.getByRole("textbox", { name: /access code/i }).fill(code!.toLowerCase());
   await page.getByRole("button", { name: /^use$/i }).click();
   await expect(page.getByText(/tester pass ·/)).toBeVisible({ timeout: 10_000 });
-  // and it survives a reload, because the page keeps it
   await page.reload();
   await expect(page.getByText(/tester pass ·/)).toBeVisible({ timeout: 10_000 });
 });

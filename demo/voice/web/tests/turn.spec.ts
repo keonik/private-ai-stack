@@ -3,8 +3,6 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-// One spoken turn with /api/talk stubbed, so the transcript and the recording's player are checked without a
-// model behind the app.
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const APP = process.env.APP_URL ?? "http://localhost:8085";
 const BASE = process.env.BASE_URL;
@@ -76,7 +74,6 @@ test("the spoken turn looks the same as main", async ({ browser }, info) => {
     await speak(page, url);
     await page.mouse.move(0, 0);
     const pane = page.locator("section[aria-label='Conversation']");
-    // The recording's length depends on when the speech gate closed, so its time readouts are masked.
     const shot = await pane.screenshot({ animations: "disabled", caret: "hide",
       mask: [pane.locator("media-time-display, media-time-range")] });
     await page.close();
@@ -85,6 +82,5 @@ test("the spoken turn looks the same as main", async ({ browser }, info) => {
   const file = info.snapshotPath("spoken-turn.png");
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, await shoot(BASE!));
-  // The scrolling pane's right edge antialiases differently between loads (2 px seen).
   expect(await shoot(APP)).toMatchSnapshot("spoken-turn.png", { threshold: 0, maxDiffPixels: 8 });
 });

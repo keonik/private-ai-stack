@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# before-eval → LoRA → after-eval on the OH-1 set. Logs to oh1/run.log.
 set -euo pipefail; cd "$(dirname "$0")/.."; source .venv/bin/activate
 BASE=mlx-community/Qwen3-4B-4bit
 echo "== before $(date -u +%T)"; python scripts/eval.py --model $BASE --split oh1/data/test.jsonl --out oh1/eval/before.json --max-tokens 400

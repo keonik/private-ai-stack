@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-# One directory per provisioned Grafana folder — see provisioning/dashboards/dashboards.yml.
 OUT = Path(__file__).parent / "dashboards/stack"
 OUT.mkdir(parents=True, exist_ok=True)
 PROM, LOKI, SPEND = {"type": "prometheus", "uid": "prom"}, {"type": "loki", "uid": "loki"}, {"type": "grafana-postgresql-datasource", "uid": "spend"}
@@ -86,7 +85,6 @@ def dashboard(uid, title, panels, tags, refresh="30s", frm="now-6h"):
             "templating": {"list": []}, "annotations": {"list": []}}
 
 
-# Layout uses a running y cursor so panels can be added or reordered without renumbering everything.
 P = []
 _y = [0]
 
@@ -189,7 +187,6 @@ R.append(row("Logs", 20))
 R.append(logs("rag-ingest", '{service="rag-ingest"} != "GET /metrics" != "GET /health"', (0, 21, 24, 10)))
 (OUT / "rag.json").write_text(json.dumps(dashboard("pas-rag", "Private AI stack — RAG service", R, ["private-ai-stack"]), indent=1))
 
-# Scraped from the voice demo's /metrics: how real conversations feel, not how the tests say they should.
 _id = 200
 V = []
 Q = lambda q, m, by="": f'histogram_quantile({q}, sum by (le{", " + by if by else ""}) (rate({m}_bucket[$__rate_interval])))'
@@ -257,10 +254,7 @@ G.append(ts("Tokens per hour, by key", ['sum by (auth_key, token_type) (increase
 G.sort(key=lambda d: (d["gridPos"]["y"], d["gridPos"]["x"]))
 (OUT / "gateway.json").write_text(json.dumps(dashboard("pas-gateway", "Private AI stack — gateway", G, ["private-ai-stack"]), indent=1))
 
-# Anything else on this machine that you want dashboards for lives outside this repo: drop a
-# build_*_local.py in stack/local/ (gitignored) and it runs here with the same helpers, writing to
-# its own folder under dashboards/. Nothing private has to be committed to be monitored.
-if __name__ == "__main__":  # not when an overlay imports these helpers
+if __name__ == "__main__":
     import runpy
 
     for _extra in sorted((Path(__file__).resolve().parents[2] / "local").glob("build_*_local.py")):

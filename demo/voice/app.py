@@ -36,33 +36,18 @@ KEY = os.environ.get("INFER_API_KEY", "")
 STT_MODEL = os.environ.get("STT_MODEL", "parakeet-tdt-0.6b-v2")
 CHAT_MODEL = os.environ.get("CHAT_MODEL", "qwen3.6-35b-a3b")
 
-# What the picker offers is whatever the engine serves — see `refresh_catalogue()`. The list below is not
-# that list: it is the handful of things `/v1/models` cannot tell us about a model.
-#
-# **Flags.** Every Qwen generation ships thinking ON and writes it into `content`, not `reasoning_content`,
-# so without the flag the assistant reads "Thinking Process: 1. Analyze the Request" aloud. Nemotron does the
-# same, and GPT-OSS spends its whole budget thinking unless the effort is capped. Matched by pattern, so a
-# model that arrives tomorrow is handled by family rather than by name.
 CHAT_FLAGS = [
     (re.compile(r"qwen|nemotron", re.I), {"chat_template_kwargs": {"enable_thinking": False}}),
     (re.compile(r"gpt-oss", re.I), {"reasoning_effort": "low"}),
 ]
 
-# **Labels and measured speed**, for models that have been through the harness. Anything unlisted still
-# appears, under a tidied version of its id and with no claim about how fast it is.
 CHAT_KNOWN = {
-    # Median of four voice-shaped questions through the gateway, 2026-09-28. The first call to a model that
-    # is not pinned pays a cold load — both of the newer ones showed an ~11 s first answer and then settled.
     "qwen3.6-35b-a3b": ("Qwen3.6 35B MoE", "best answers, ~0.5 s"),
     "qwen3.8-27b-oq4e": ("Qwen3.8 27B dense", "~1.4 s"),
 }
 
-# Transcription: the first of these the engine serves. Parakeet is ~0.1 s against Whisper-turbo's 0.5 s,
-# and wins short-form outright (1.74% word errors against 3.19%); the other two are here because they beat
-# it on anything long -- see the head-to-head in the benchmarks repo, stt/BLOG-NOTES.md.
 STT_PREFERENCE = ["parakeet-tdt-0.6b-v2", "whisper-turbo", "qwen3-asr-1.7b-8bit"]
 
-# A model the demo should not offer even while the engine still serves it.
 HIDDEN_MODELS = {m.strip() for m in os.environ.get("DEMO_HIDE_MODELS", "").split(",") if m.strip()}
 
 
@@ -82,15 +67,11 @@ TTS_MODEL = os.environ.get("TTS_MODEL", "kokoro-tts")
 DAILY_BUDGET = int(os.environ.get("DAILY_BUDGET", "2000"))
 ENABLED = os.environ.get("DEMO_ENABLED", "1") != "0"
 
-MAX_AUDIO_BYTES = 4 * 1024 * 1024   # ~2 minutes of 16 kHz mono WAV
+MAX_AUDIO_BYTES = 4 * 1024 * 1024
 MAX_TEXT = 400
-# A conversation turn costs three requests, so the old 20 allowed about six turns per five minutes —
-# and a tester clicking through voice previews hit it long before that.
 PER_IP = (45, 300)
-PASS_LIMIT = (300, 300)              # per pass holder: generous, but a leaked link still cannot run the GPU flat out
+PASS_LIMIT = (300, 300)
 
-# Tester passes: DEMO_PASSES="alex:<token>,friend:<token>". A pass lifts the per-address limit and the
-# daily budget for whoever holds the link. Tokens live only in the deployment's environment.
 def normalise_code(code: str) -> str:
     """Codes are typed by people: case, spaces and hyphens should not decide whether one works."""
     return re.sub(r"[^a-z0-9]", "", code.lower())
@@ -100,11 +81,6 @@ PASSES = {normalise_code(tok): name.strip()
           for name, _, tok in (pair.partition(":") for pair in os.environ.get("DEMO_PASSES", "").split(","))
           if name.strip() and tok.strip()}
 
-# Kokoro ships 54 voice files; 41 of them synthesise on this engine. Every Japanese (jf_/jm_) and
-# Chinese (zf_/zm_) voice returns 500 — those need misaki's ja/zh phonemizers, which the engine's
-# environment does not carry. The list is checked in rather than discovered because this app runs on a
-# different machine from the model directory, and offering a voice that 500s is worse than not
-# offering it. Re-test with demo/voice/check_voices.sh if the engine's packages change.
 VOICE_LANGS = {"a": "American English", "b": "British English", "e": "Spanish",
                "f": "French", "h": "Hindi", "i": "Italian", "p": "Brazilian Portuguese"}
 VOICES = [
@@ -123,8 +99,6 @@ SYSTEM_PROMPT = (
     "You are a voice assistant running on a Mac in someone's office. You are being spoken to out "
     "loud and your reply is read aloud, so answer in at most three sentences, plainly, with no "
     "lists and no markdown.\n"
-    # Without this paragraph it offers to play soothing sounds and short stories, then plays
-    # nothing, because speaking is the only thing it can actually do.
     "Talking is the only thing you can do. You cannot play music, sounds or recordings, set "
     "timers or reminders, send anything, search the web, open files, or control this computer. "
     "Never offer to do any of those, and never say you are about to play something. If someone "
@@ -156,19 +130,6 @@ def voice_catalogue() -> list[dict]:
     return out
 
 
-# Speech engines offered in the lab, all served by the same oMLX process. Measured on the reference machine
-# 2026-09-14, three sentences per voice, each transcribed back with Parakeet to catch a voice that mumbles:
-#
-#   kokoro-tts          0.12-0.20 s a sentence   0% word errors    Apache-2.0
-#   pocket-tts          0.20-0.32 s              0-8%              CC-BY-4.0, credit Kyutai
-#   vibevoice-realtime  0.46-0.66 s              0-7%              MIT
-#   chatterbox-turbo    0.55 s                   0%                MIT, adds an inaudible watermark
-#   qwen3-tts-1.7b      0.9-1.1 s                0-7%              Apache-2.0
-#
-# Left out: Qwen3-TTS "ryan" (97-114 words a minute and 13-15% word errors) and "dylan" (31%). The 0.6B
-# Qwen3-TTS was dropped 2026-09-29 -- same second-a-sentence as the 1.7B for more word errors, so it only
-# padded the picker. Voxtral TTS is non-commercial; Orpheus is not served by this engine; CSM needs gated
-# access.
 def _v(id_: str, label: str, language: str, gender: str) -> dict:
     return {"id": id_, "label": label, "language": language, "gender": gender}
 
@@ -246,7 +207,6 @@ class Catalogue:
         for c in self.chat:
             if c["id"] == self.chat_default:
                 return c
-        # Nothing discovered (the first request beat the first refresh): answer with the configured default.
         return {"id": self.chat_default, "label": pretty(self.chat_default), "note": "",
                 "extra": chat_extra(self.chat_default)}
 
@@ -266,15 +226,12 @@ class Catalogue:
                 label, note = CHAT_KNOWN.get(model_id, (pretty(model_id), ""))
                 chat.append({"id": model_id, "label": label, "note": note, "extra": chat_extra(model_id)})
             elif mode == "audio_speech" and model_id in ENGINE_KNOWN:
-                engines.append(ENGINE_KNOWN[model_id])   # the voices are knowledge, not discovery
-        # The configured default first, then the rest as the engine listed them.
+                engines.append(ENGINE_KNOWN[model_id])
         chat.sort(key=lambda c: (c["id"] != CHAT_MODEL, c["id"]))
         engines.sort(key=lambda e: [x["id"] for x in ENGINE_CATALOGUE].index(e["id"]))
         heard = [m for m in STT_PREFERENCE if served.get(m) == "audio_transcription"]
         if chat:
             self.chat = chat
-        # Unconditional, unlike chat: an engine that disappears must leave the list, or the warm-up keeps
-        # synthesising with a deleted model (kokoro-tts 404'd every 4 minutes for days on 2026-12-05).
         self.engines = engines
         self.stt = STT_MODEL if served.get(STT_MODEL) == "audio_transcription" else (heard[0] if heard else STT_MODEL)
         self.checked_at, self.source = time.time(), source
@@ -294,7 +251,7 @@ async def refresh_catalogue() -> None:
             name = row.get("model_name") or ""
             behind = str((row.get("litellm_params") or {}).get("model") or "").split("/")[-1]
             if not name or (behind and behind != name):
-                continue                      # an alias for something else, or an entry we cannot place
+                continue
             served[name] = (row.get("model_info") or {}).get("mode")
         if served:
             CATALOGUE.adopt(served, "/model/info")
@@ -323,15 +280,11 @@ def pick_voice(engine: str | None, voice: str | None) -> tuple[str, str]:
 
 
 def speech_body(engine: str, voice: str, text: str, fmt: str) -> dict:
-    # Chatterbox has one built-in voice and ignores the name, but the gateway rejects a speech request that
-    # has no voice at all ("Router.aspeech() missing 1 required positional argument"), so always send one.
     return {"model": engine, "input": text, "response_format": fmt, "voice": voice}
 
 
-# Smart Turn runs here, on this app's CPU, not on the inference machine: it is 8.7 MB and ~40 ms, and the
-# audio is already in this process. If the model or onnxruntime is missing the page falls back to pauses.
 SMART_TURN_MODEL = os.environ.get("SMART_TURN_MODEL", str(Path(__file__).parent / "smart-turn-v3.2-cpu.onnx"))
-INCOMPLETE_HOLD_S = 0.6    # after "not finished": wait this long before transcribing, in case you carry on
+INCOMPLETE_HOLD_S = 0.6
 _smart_turn = None
 
 
@@ -346,10 +299,6 @@ def smart_turn():
     return None if isinstance(_smart_turn, Exception) else _smart_turn
 
 
-# Talking over the reply: short sounds that mean "I'm listening", not "stop". Measured against Parakeet on
-# synthetic clips — it writes "Yeah." for most very short sounds, and anything cut to under half a second
-# (including "What about the moon?") came back as "Yeah." or "Okay.", which is why the page waits for the
-# sound to end before asking, and treats more than 0.9 s of voice as an interruption without asking at all.
 BACKCHANNELS = {"mm", "mmm", "hmm", "hm", "mhm", "mm-hmm", "mmhmm", "uh-huh", "uhhuh", "uh", "um", "ah", "oh",
                 "yeah", "yea", "yep", "yup", "yes", "ok", "okay", "right", "sure", "cool", "nice", "wow",
                 "gotcha", "true", "exactly", "totally", "i", "see", "got", "it", "alright", "aha"}
@@ -360,9 +309,6 @@ def backchannel_verdict(text: str, said: str = "") -> str:
     words = re.findall(r"[a-z]+(?:-[a-z]+)?", text.lower())
     if not words:
         return "ambient"
-    # Echo first. On laptop speakers the reply leaks into the microphone, the browser's echo cancelling does
-    # not always catch it, and transcribing that leak gives real words — which looked exactly like someone
-    # talking over the answer. The answer's own words are known here, so a "sound" made of them is the Mac.
     mine = set(re.findall(r"[a-z]+(?:-[a-z]+)?", said.lower()))
     if mine and len(words) >= 2:
         overlap = sum(1 for w in words if w in mine) / len(words)
@@ -373,8 +319,6 @@ def backchannel_verdict(text: str, said: str = "") -> str:
     return "interrupt"
 
 
-# Metrics, for Prometheus. Only numbers and enums: no transcripts, no voices, no addresses — the page promises
-# nothing is kept, and a latency histogram does not need to know what anyone said.
 class _Hist:
     def __init__(self, buckets):
         self.buckets, self.series = buckets, {}
@@ -411,7 +355,6 @@ METRIC_COUNTS: dict[str, tuple[dict, tuple, str]] = {
     "voice_rate_limited_total": ({}, ("tier",), "Requests refused by the demo's own limits"),
     "voice_warm_failures_total": ({}, ("stage",), "Warm-up round trips that failed"),
 }
-# Last time each stage answered. The gauge is derived from these at scrape time so it is never stale.
 _warm_last: dict[str, float] = {}
 
 
@@ -461,7 +404,7 @@ _hits: dict[str, deque] = defaultdict(deque)
 _day = ["", 0]
 
 app = FastAPI(title="voice demo", docs_url=None, redoc_url=None,
-              strict_content_type=False)  # 0.132+ rejects JSON sent without a Content-Type; keep accepting it
+              strict_content_type=False)
 STATIC = Path(__file__).parent / "static"
 
 
@@ -477,8 +420,6 @@ def pass_holder(request: Request) -> str | None:
     return None
 
 
-# Someone typing a code into the page can be someone guessing at codes. Short enough to read out loud means
-# short enough to try, so wrong guesses are counted and an address that keeps guessing is told to stop.
 CODE_TRIES = (12, 600)
 _code_tries: dict[str, deque] = defaultdict(deque)
 
@@ -512,8 +453,6 @@ def guard(request: Request, cost: int = 1) -> None:
 
     ip = (request.headers.get("cf-connecting-ip") or request.headers.get("x-forwarded-for", "").split(",")[0]
           or (request.client.host if request.client else "?")).strip()
-    # A pass holder is counted by name, not address, so moving from wifi to a phone does not reset them
-    # and two testers behind the same office NAT do not share a bucket.
     bucket, (limit, window) = (f"pass:{holder}", PASS_LIMIT) if holder else (ip, PER_IP)
     now = time.time()
     q = _hits[bucket]
@@ -570,12 +509,9 @@ async def warm_forever() -> None:
                 except Exception:  # noqa: BLE001 — the last catalogue stands
                     pass
                 clip = b""
-                # Each stage is reported on its own. The point is not to crash but to be *visible*: oMLX has
-                # an open bug where /v1/audio/speech starts answering 500 after hours of uptime and only a
-                # restart fixes it, and a demo that only finds out when a visitor speaks is no good.
                 try:
                     if not CATALOGUE.engines:
-                        raise LookupError("no speech engine served")   # nothing to warm; don't call a dead model
+                        raise LookupError("no speech engine served")
                     tts = CATALOGUE.engine(None)
                     r = await upstream("POST", "/audio/speech",
                                        json={"model": tts["id"], "input": "ready", "voice": tts["default"],
@@ -696,8 +632,6 @@ async def transcribe(request: Request, audio: UploadFile, seconds: float = Form(
     took = time.time() - t0
     d = r.json()
     text = (d.get("text") or "").strip()
-    # The engine returns per-sentence bounds; passing them through is what lets the page offer
-    # click-a-phrase-to-hear-it on the recording, which never leaves the browser.
     segments = [{"text": (seg.get("text") or "").strip(),
                  "startSecond": float(seg.get("start") or 0.0),
                  "endSecond": float(seg.get("end") or 0.0)}
@@ -714,8 +648,6 @@ async def reply(request: Request, payload: dict) -> JSONResponse:
     text = (payload.get("text") or "").strip()[:MAX_TEXT]
     if not text:
         raise HTTPException(400, "Nothing to answer.")
-    # A spoken conversation needs the last few turns or every answer restarts from nothing. Capped hard:
-    # the client is untrusted, and an unbounded history is a way to make someone else's GPU do free work.
     history = clean_history(payload.get("history"))
     choice = CATALOGUE.chat_choice(payload.get("model"))
     t0 = time.time()
@@ -726,8 +658,6 @@ async def reply(request: Request, payload: dict) -> JSONResponse:
             *history,
             {"role": "user", "content": text}]})
     took = time.time() - t0
-    # Never read reasoning_content aloud: on a thinking model that is the scratchpad, and when the
-    # budget runs out mid-thought it is all there is. Better to say nothing than to narrate deliberation.
     msg = (r.json()["choices"][0]["message"].get("content") or "").strip()
     if not msg:
         raise HTTPException(502, "That model spent its budget thinking and said nothing. Try another one.")
@@ -742,7 +672,6 @@ async def speak(request: Request, payload: dict) -> Response:
         raise HTTPException(400, "Nothing to say.")
     voice = payload.get("voice") or DEFAULT_VOICE
     if voice not in VOICES:
-        # The engine answers an unknown voice with a 500 quoting a filesystem path, so catch it here.
         raise HTTPException(400, "That voice is not available.")
     t0 = time.time()
     r = await upstream("POST", "/audio/speech", json={"model": CATALOGUE.tts_default, "input": text,
@@ -751,8 +680,6 @@ async def speak(request: Request, payload: dict) -> Response:
                     headers={"X-Synthesis-Seconds": str(round(time.time() - t0, 2))})
 
 
-# Fillers: a few short phrases per voice, synthesised once and served from memory like the previews. The
-# page plays one only when the real answer is slow to start, so on a fast turn you never hear one.
 FILLERS = ["Hmm, let me think.", "Okay, so.", "Right.", "Good question.", "Let's see."]
 _fillers: dict[tuple[str, str, int], bytes] = {}
 
@@ -808,7 +735,7 @@ async def lab_metrics(request: Request, payload: dict) -> Response:
     q, now = _metric_posts[ip], time.time()
     while q and now - q[0] > 300:
         q.popleft()
-    if len(q) >= 200:  # silently: a metrics beacon is not worth an error
+    if len(q) >= 200:
         return Response(status_code=204)
     q.append(now)
 
@@ -850,19 +777,11 @@ def metrics(request: Request) -> Response:
     return Response(render_metrics(), media_type="text/plain; version=0.0.4")
 
 
-# One request per turn: transcribe, answer, speak, streamed back as server-sent events.
-#
-# In "stream" mode the answer is cut into sentences as the model writes it and each sentence goes to speech
-# the moment it is complete, so the first sentence is playing while the third is still being written. In
-# "whole" mode the answer is written in full and spoken in one go — the original behaviour, kept so the two
-# can be compared on the same code path. Measured through the public endpoint on a warm model: the first
-# sentence of a three-sentence answer is written after ~0.6 s and spoken in ~0.4 s, against 1.9 s for the
-# whole answer plus 0.7 s to speak it.
 
 SENTENCE_END = re.compile(r'([.!?]["\')\]]?)\s+')
-MIN_CHUNK = 14       # "Sure." on its own is a clipped, odd-sounding clip; fold it into the next sentence
-EAGER_MIN = 24       # an eager first clause must still be long enough to carry some intonation
-LONG_CHUNK = 160     # a run-on sentence still gets cut at a comma rather than waiting for its full stop
+MIN_CHUNK = 14
+EAGER_MIN = 24
+LONG_CHUNK = 160
 
 
 def take_sentences(buf: str, final: bool = False, eager: bool = False) -> tuple[list[str], str]:
@@ -876,8 +795,6 @@ def take_sentences(buf: str, final: bool = False, eager: bool = False) -> tuple[
             buf = buf[cut:].lstrip()
             eager = False
             continue
-        # A full stop only ends a sentence if what follows does not start lower-case: that keeps "e.g. a
-        # small one" and '"Really?" she asked' whole. Until the next word arrives, it waits.
         m = next((m for m in SENTENCE_END.finditer(buf)
                   if m.end(1) >= MIN_CHUNK and m.end() < len(buf) and not buf[m.end()].islower()), None)
         if m:
@@ -909,8 +826,6 @@ def sse(kind: str, **data) -> bytes:
 async def talk(request: Request, meta: str = Form("{}"), audio: UploadFile | None = None):
     from fastapi.responses import StreamingResponse
 
-    # One request now, two more once the turn is really answered: a turn that is cancelled because you carried
-    # on talking should not cost you three requests' worth of limit.
     guard(request, cost=1)
     blob = await audio.read() if audio is not None else b""
     if len(blob) > MAX_AUDIO_BYTES:
@@ -919,7 +834,6 @@ async def talk(request: Request, meta: str = Form("{}"), audio: UploadFile | Non
         opts = json.loads(meta)
     except ValueError:
         opts = {}
-    # Typed instead of spoken: same pipeline, minus transcription. The answer is still spoken aloud.
     typed = str(opts.get("text") or "").strip()[:MAX_TEXT]
     if not blob and not typed:
         raise HTTPException(400, "Nothing to answer.")
@@ -927,8 +841,6 @@ async def talk(request: Request, meta: str = Form("{}"), audio: UploadFile | Non
     choice = CATALOGUE.chat_choice(opts.get("model"))
     mode = {"whole": "whole", "eager": "eager"}.get(opts.get("mode"), "stream")
     history = clean_history(opts.get("history"))
-    # Speech from a turn that was cut off before it was answered, so "what is the tallest… (pause) …
-    # mountain in Ohio" is answered as one question rather than two.
     carry = str(opts.get("carry") or "").strip()[:MAX_TEXT]
     seconds = float(opts.get("seconds") or 0)
     use_smart = opts.get("turn") == "smart"
@@ -938,9 +850,6 @@ async def talk(request: Request, meta: str = Form("{}"), audio: UploadFile | Non
         http = client()
         tasks: list[asyncio.Task] = []
         try:
-            # Transcription starts now, alongside the end-of-turn decision rather than after it: it is ~0.1 s of
-            # GPU, and a turn that turns out to continue just throws the result away. On an "unfinished"
-            # verdict the text is ready by the time the 600 ms wait ends.
             stt_task = None
             if blob:
                 stt_task = asyncio.create_task(http.post(f"{BASE}/audio/transcriptions", data={"model": CATALOGUE.stt},
@@ -962,8 +871,6 @@ async def talk(request: Request, meta: str = Form("{}"), audio: UploadFile | Non
                         observe("voice_smart_turn_probability", verdict["probability"])
                         observe("voice_smart_turn_inference_seconds", verdict["ms"] / 1000)
                     if not verdict["complete"]:
-                        # Not finished, by the sound of it. Wait before spending GPU on it; if you carry on,
-                        # the page cancels this request and sends the longer clip instead.
                         await asyncio.sleep(INCOMPLETE_HOLD_S)
             try:
                 guard(request, cost=2)
@@ -995,16 +902,12 @@ async def talk(request: Request, meta: str = Form("{}"), audio: UploadFile | Non
             out: asyncio.Queue = asyncio.Queue()
             spoken: asyncio.Queue = asyncio.Queue()
 
-            # One sentence at a time. Sending all of them at once looked parallel and was not: they queue on
-            # the same GPU as the model still writing, and on the heavier engines the first sentence took 5.5 s
-            # instead of 1 s because it was competing with the second and third.
             last: list[asyncio.Task | None] = [None]
 
             async def synth(text: str, before: asyncio.Task | None) -> tuple[bytes, float]:
                 if before is not None:
                     await asyncio.gather(before, return_exceptions=True)
                 s0 = time.time()
-                # MP3, not WAV: a sentence is 21 KB instead of 154 KB, and it crosses two networks to get here.
                 rr = await http.post(f"{BASE}/audio/speech", json=speech_body(engine, voice, speakable(text), "mp3"))
                 rr.raise_for_status()
                 return rr.content, round(time.time() - s0, 3)
@@ -1081,7 +984,6 @@ async def talk(request: Request, meta: str = Form("{}"), audio: UploadFile | Non
                 yield event
             yield sse("done", at=since(), mode=mode, engine=engine)
         finally:
-            # The page aborts this request when you talk over the answer; stop writing and speaking then too.
             for t in tasks:
                 t.cancel()
 

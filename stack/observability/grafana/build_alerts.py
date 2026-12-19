@@ -34,9 +34,6 @@ RULES = [
          "{{ $labels.service }} cannot be reached from the internet",
          "The service itself may be fine: this is the tunnel, DNS or the proxy in front of it. A Cloudflare Access "
          "login page counts as reachable."),
-    # Server-side failures only (5xx: the engine errored, timed out or was unreachable). 4xx is the caller's
-    # problem -- a model name that no longer exists, a bad request, a bad key -- and paged every 4 minutes
-    # for days after models were deleted on 2026-12-05 while the voice demo kept warming one of them.
     rule("pas-llm-errors", "Model requests failing",
          'sum(increase(litellm_proxy_failed_requests_metric_total{exception_status=~"5.."}[10m])) or vector(0)', "gt", 3, "0s", "warning",
          "{{ $values.A.Value | printf \"%.0f\" }} model requests failed inside LiteLLM or oMLX in the last 10 minutes",
@@ -66,9 +63,6 @@ RULES = [
          "The Mac's disk is {{ $values.A.Value | humanizePercentage }} full",
          "Everything on this machine stops when the boot volume fills: models, Docker, backups. `docker system prune` "
          "and stack/backups are the usual places to reclaim space."),
-    # Swap *in use* is the wrong signal: macOS leaves pages in the swapfile long after the pressure is gone
-    # (measured draining at 0.4 GB every two hours), so a one-off squeeze would page someone for days about a
-    # machine that is fine. What matters is swapping happening now, and what macOS itself says about pressure.
     rule("pas-swap", "The Mac is swapping", "delta(host_swap_used_bytes[30m])", "gt", 1e9, "10m", "warning",
          "Swap grew by {{ $values.A.Value | humanize1024 }}B in half an hour",
          "Something is over-committed. Check which models are resident (/v1/models/status): a model with no "
@@ -85,8 +79,8 @@ RULES = [
 ]
 
 RETIRED = [
-    "gp-run-unfinished",   # replaced by gp-run-incomplete, which reads the summary's mtime
-    "pas-voice-warm",      # alerted on the demo's own keep-warm loop, a health check rather than real traffic
+    "gp-run-unfinished",
+    "pas-voice-warm",
 ]
 
 OUT.write_text(json.dumps({"apiVersion": 1,
@@ -95,9 +89,6 @@ OUT.write_text(json.dumps({"apiVersion": 1,
     {"orgId": 1, "name": "private-ai-stack", "folder": "Private AI stack", "interval": "1m", "rules": RULES}]}, indent=1))
 print(f"wrote {OUT.name}: {len(RULES)} stack rules, {len(RETIRED)} retired")
 
-# Alerts for anything else on this machine live outside this repo: an alerts_*_local.py in
-# stack/local/ (gitignored) writes its own rules-*.yml next to this one. Grafana provisions every
-# file in the alerting directory, so nothing private is committed to be paged about.
 if __name__ == "__main__":
     import runpy
 

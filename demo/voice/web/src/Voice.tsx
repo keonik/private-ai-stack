@@ -48,12 +48,7 @@ type Turn = {
 };
 type ModelChoice = { id: string; label: string; note: string };
 
-// The switches the lab panel flips. Each one is a separate experiment, so any combination is allowed.
 type ReplyMode = "eager" | "stream" | "whole";
-// Canned spoken fillers turned out to be the goofiest thing in the demo: five phrases drawn at random,
-// mismatched to the question ("Good question." after "what time is it") and repeating across a conversation.
-// They were worth it when a reply took 2.8 s; Kokoro now starts at ~2.1 s, so one fired on nearly every turn.
-// Default off; a quiet tone covers a wait without pretending to be speech; words only for the slow engines.
 type FillerMode = "off" | "tone" | "words";
 type BargeMode = "smart" | "instant" | "off";
 type TurnMode = "smart" | "pause";
@@ -72,18 +67,12 @@ const LAB_DEFAULT: Lab = {
 };
 const FILLER_AFTER: Record<Exclude<FillerMode, "off">, number> = { tone: 600, words: 1200 };
 
-// Smart Turn, after Hugging Face speech-to-speech: a turn that sounds finished starts at once and can still be
-// reopened for a moment; one that does not waits on the server and stays reopenable for longer.
 const REOPEN_COMPLETE_MS = 800;
 const REOPEN_INCOMPLETE_MS = 2000;
-// Talking over the reply: a sound this long is an interruption without asking. Counted from when the gate
-// opened, which already took ~260 ms of voice, so this is ~0.9 s of voice in all.
 const LONG_VOICED_MS = 650;
-const BARGE_DECIDE_MS = 2500; // no verdict by then: assume you meant it
-const WATCHDOG_MS = 12_000; // the Qwen runtime's figure for "the model never started answering"; only counts
-                            // while nothing is being said — see kick()
+const BARGE_DECIDE_MS = 2500;
+const WATCHDOG_MS = 12_000;
 
-/** One row of the latency table. Times are seconds from the moment the gate decided you had finished. */
 type Run = {
   id: number;
   reply: ReplyMode;
@@ -103,7 +92,6 @@ type Run = {
   outcome?: "done" | "interrupted" | "continued" | "reopened" | "ignored" | "timeout" | "error";
 };
 
-/** Something you said while the Mac was talking, until we know whether it was "mm-hmm" or "stop". */
 type Barge = {
   cur: Current;
   checkId: number;
@@ -115,7 +103,6 @@ type Barge = {
   timer: number;
 };
 
-/** The turn in flight: enough to cancel it cleanly and to say how far it got. */
 type Current = {
   ctl: AbortController;
   tEnd: number;
@@ -151,12 +138,9 @@ const remember = (k: string, v: string) => {
   try {
     localStorage.setItem(k, v);
   } catch {
-    /* private browsing; the choice simply will not persist */
   }
 };
 
-// A tester pass arrives once as ?pass=… in a link, is kept in this browser, and is removed from the
-// address bar straight away so it does not end up in a screenshot or a shared URL.
 let PASS = (() => {
   const url = new URL(window.location.href);
   const fromLink = url.searchParams.get("pass");
@@ -168,11 +152,9 @@ let PASS = (() => {
   return fromLink ?? remembered("pass") ?? "";
 })();
 
-// Every API call carries the pass if there is one; nothing else about the request changes.
 const api = (input: string, init: RequestInit = {}) =>
   fetch(input, { ...init, headers: { ...(init.headers ?? {}), ...(PASS ? { "x-demo-pass": PASS } : {}) } });
 
-/** A code typed into the page. Checked by asking who we are with it; kept only if the answer is somebody. */
 async function redeemCode(code: string): Promise<{ ok: boolean; name?: string; message?: string }> {
   const trimmed = code.trim();
   if (!trimmed) return { ok: false };
@@ -189,8 +171,7 @@ async function redeemCode(code: string): Promise<{ ok: boolean; name?: string; m
 const loadLab = (): Lab => {
   try {
     const saved = JSON.parse(remembered("lab") ?? "{}");
-    if (!["off", "tone", "words"].includes(saved.fillers)) delete saved.fillers;  // the old quick/slow phrases
-    // The first lab had a yes/no "interrupt"; keep an explicit "no" from it.
+    if (!["off", "tone", "words"].includes(saved.fillers)) delete saved.fillers;
     if (saved.barge === undefined && saved.interrupt === false) saved.barge = "off";
     delete saved.interrupt;
     return { ...LAB_DEFAULT, ...saved };
@@ -199,7 +180,6 @@ const loadLab = (): Lab => {
   }
 };
 
-// localStorage.debug = "1" logs every speech-gate decision to the console.
 const DEBUG = remembered("debug") === "1";
 
 const b64ToBytes = (b64: string) => {
@@ -263,8 +243,6 @@ export default function Voice() {
   );
   const lastFiller = useRef(-1);
   const toneClip = useRef<{ url: string; env: number[] } | null>(null);
-  // Mic loudness divided by the reply's loudness, sampled while the reply plays and you are quiet: how much
-  // of the Mac's own voice comes back into the microphone in this room, after the browser's echo cancelling.
   const echoRatios = useRef<number[]>([]);
   const bargeRef = useRef<Barge | null>(null);
   const wakeRef = useRef<WakeLockSentinel | null>(null);
@@ -303,7 +281,6 @@ export default function Voice() {
       .catch(() => undefined);
   }, []);
 
-  // Each engine has its own voices, and the voice you chose is remembered per engine.
   useEffect(() => {
     fetch(`/api/voices?engine=${encodeURIComponent(engine)}`)
       .then((r) => r.json())
@@ -319,12 +296,10 @@ export default function Voice() {
   useEffect(() => gateRef.current?.setSilence(lab.endOfTurn), [lab.endOfTurn]);
   useEffect(() => gateRef.current?.setEndMode(lab.turn), [lab.turn]);
 
-  // Each finished turn is reported once, as numbers and enums, so real sessions show up in Grafana rather
-  // than only the synthetic ones in the tests. Nothing anyone said is sent.
   useEffect(() => {
     for (const r of runs) {
       if (!r.outcome || reported.current.has(r.id)) continue;
-      if (r.outcome === "done" && r.firstSound === undefined && r.filler === undefined) continue; // still settling
+      if (r.outcome === "done" && r.firstSound === undefined && r.filler === undefined) continue;
       reported.current.add(r.id);
       const body = JSON.stringify({
         outcome: r.outcome, reply: r.reply, engine: r.engine, turn: r.turnMode, barge: r.barge, fillers: r.fillers,
@@ -335,8 +310,6 @@ export default function Voice() {
     }
   }, [runs]);
 
-  // Phones dim the screen and then cut the microphone mid-conversation. Hold the screen awake while talking;
-  // browsers drop the lock whenever the tab is hidden, so take it again on return.
   useEffect(() => {
     if (!running) return;
     const hold = () => {
@@ -376,7 +349,6 @@ export default function Voice() {
         start: (clip: Clip) => {
           const cur = curRef.current;
           if (!cur) return;
-          // "Heard" means the first word, not the start of the file: whatever silence is still in front of it counts.
           const audible = Math.round((since(cur) + Math.max(0, (clip.voiceAt ?? 0) - (clip.start ?? 0))) * 100) / 100;
           if (clip.kind === "filler") {
             if (cur.replyStarted) return;
@@ -387,7 +359,7 @@ export default function Voice() {
           if (!cur.replyStarted) {
             cur.replyStarted = true;
             updRun(cur.runId, { firstSound: audible });
-            commitTurn(cur); // the answer is being heard; carrying on now is a new turn, not this one
+            commitTurn(cur);
           }
           cur.spoken.push(clip.text);
           if (clip.i !== undefined && !cur.shown.has(clip.i)) showText(cur, clip.i, clip.text);
@@ -405,21 +377,15 @@ export default function Voice() {
     return speakerRef.current;
   };
 
-  /**
-   * Fillers are fetched once per voice, before they are needed; one that has to be downloaded is late.
-   *
-   * One at a time, and never while a turn is in flight. Fetching all five at once was measured pushing the
-   * first answer on Qwen3-TTS from 2.6 s to 9 s: five syntheses and the reply were competing for one GPU.
-   */
   const prepareFillers = async (forEngine: string, forVoice: string) => {
     const key = `${forEngine}:${forVoice}`;
     if (!forVoice || fillerCache.current.has(key)) return;
     const set: { url: string; env: number[] | null; text: string; start?: number; end?: number; voiceAt?: number }[] = [];
-    fillerCache.current.set(key, set);   // the same array the player reads: it fills up as they arrive
+    fillerCache.current.set(key, set);
     try {
       const { fillers } = await (await fetch("/api/fillers")).json();
       for (const [i, text] of (fillers as string[]).entries()) {
-        while (curRef.current) await new Promise((r) => setTimeout(r, 250));   // the answer comes first
+        while (curRef.current) await new Promise((r) => setTimeout(r, 250));
         const r = await api(`/api/filler?engine=${encodeURIComponent(forEngine)}&voice=${encodeURIComponent(forVoice)}&i=${i}`);
         if (!r.ok) throw new Error("filler");
         const bytes = await r.arrayBuffer();
@@ -431,7 +397,6 @@ export default function Voice() {
     }
   };
 
-  /** Add a sentence to the Mac's side of the transcript — as it is written, or only once it is heard. */
   const showText = (cur: Current, i: number, text: string) => {
     cur.shown.add(i);
     if (!text) return;
@@ -450,7 +415,6 @@ export default function Voice() {
     window.clearTimeout(cur.watchdog);
   };
 
-  /** A speculative turn stops being reopenable: close the gate's utterance so new speech starts a new one. */
   const commitTurn = (cur: Current) => {
     if (cur.committed) return;
     cur.committed = true;
@@ -461,7 +425,6 @@ export default function Voice() {
     if (curRef.current === cur) gate.setMode(labRef.current.barge === "off" ? "paused" : "barge");
   };
 
-  /** You carried on talking before the answer began: cancel it quietly; the gate is still recording you. */
   const reopen = (cur: Current) => {
     cur.ctl.abort();
     clearTimers(cur);
@@ -473,7 +436,6 @@ export default function Voice() {
     go("hearing", "Hearing you · still your turn");
   };
 
-  /** You started talking over the reply (or before it began). Stop everything and keep what matters. */
   const interrupt = (cur: Current) => {
     cur.ctl.abort();
     clearTimers(cur);
@@ -481,8 +443,6 @@ export default function Voice() {
     speakerRef.current?.stop();
     curRef.current = null;
     if (!cur.replyStarted) {
-      // Nothing of the answer was heard, so this was a pause mid-thought, not an interruption. What you said
-      // is carried into the next turn and answered together with it.
       if (cur.heard) carry.current = cur.question;
       if (cur.youId) setTurn(cur.youId, (t) => ({ meta: `${t.meta} · continued` }));
       if (cur.macId) setTurns((ts) => ts.filter((t) => t.id !== cur.macId));
@@ -510,8 +470,6 @@ export default function Voice() {
         speculative, committed: !speculative, commitTimer: 0, watchdog: 0, shown: new Set(),
       };
       curRef.current = cur;
-      // A speculative turn keeps the gate's utterance open so you can carry on; barge mode there only adds
-      // the echo allowance, it never throws the utterance away.
       gate?.setMode(speculative || L.barge !== "off" ? "barge" : "paused");
       const silence = (speculative ? PAUSE_MS : L.endOfTurn) / 1000;
       setRuns((rs) => [{ id: runId, reply: L.reply, model, engine, silence: typed ? 0 : silence,
@@ -519,13 +477,10 @@ export default function Voice() {
         barge: L.barge, fillers: L.fillers }, ...rs].slice(0, 40));
       go("thinking", "Transcribing");
 
-      // The Qwen runtime's watchdog: if nothing arrives for a while, say so instead of hanging.
       const kick = () => {
         window.clearTimeout(cur.watchdog);
         cur.watchdog = window.setTimeout(() => {
           if (curRef.current !== cur) return;
-          // Still talking? Then nothing is wrong: on a heavy engine one sentence can take 8 s to synthesise,
-          // and the gap between audio events is not silence to the person listening.
           if (sp?.busy) return kick();
           cur.ctl.abort();
           clearTimers(cur);
@@ -561,7 +516,7 @@ export default function Voice() {
 
       let chain = Promise.resolve();
       const handle = (e: Record<string, any>) => {
-        if (curRef.current !== cur) return; // a late event from a turn that was cancelled or reopened
+        if (curRef.current !== cur) return;
         kick();
         if (e.type === "turn") {
           updRun(runId, { turnP: e.probability });
@@ -589,7 +544,6 @@ export default function Voice() {
           if (L.transcript === "written") showText(cur, e.i, e.text);
         } else if (e.type === "audio") {
           const bytes = b64ToBytes(e.mp3);
-          // Decoding is async; the chain keeps sentence 3 from overtaking sentence 2.
           chain = chain.then(async () => {
             const env = await shapeOf(ctxRef.current, bytes);
             if (cur.ctl.signal.aborted || !sp) return;
@@ -628,11 +582,9 @@ export default function Voice() {
           }
         }
         await chain;
-        window.clearTimeout(cur.watchdog); // everything has arrived; playing it out is not "no answer"
-        // Written and synthesised; now wait for it to finish being said, unless someone talks over it.
+        window.clearTimeout(cur.watchdog);
         while (curRef.current === cur && sp?.busy) await new Promise((res) => setTimeout(res, 80));
         if (curRef.current !== cur) return;
-        // A sentence whose audio failed was never "heard"; show it anyway rather than lose it.
         for (const [i, text] of Object.entries(cur.texts)) if (!cur.shown.has(Number(i))) showText(cur, Number(i), text);
         if (!cur.heard) {
           updRun(runId, { outcome: "done", total: since(cur) });
@@ -660,9 +612,6 @@ export default function Voice() {
   const turnRef = useRef(handleTurn);
   turnRef.current = handleTurn;
 
-  // The cloud models this copies decide inside the model whether overlap is "mm-hmm" or "stop". Nothing open
-  // does that, so it is rebuilt from parts: turn the reply down at once, let the sound finish, transcribe it,
-  // and only stop for real words — or for any sound that goes on long enough to be one.
 
   const decideBarge = (b: Barge, verdict: "interrupt" | "ignored", heard = "") => {
     if (bargeRef.current !== b) return;
@@ -683,7 +632,6 @@ export default function Voice() {
       turnMode: labRef.current.turn, barge: labRef.current.barge, fillers: labRef.current.fillers,
       note: heard || "(noise)", turnP: null }, ...rs].slice(0, 40));
     if (curRef.current) go("speaking", "Speaking · talk to interrupt");
-    // The sound has ended: forget it. In pause mode the gate closes it itself a moment later.
     if (b.pendingTurn || (smartTurns && b.blob)) {
       if (smartTurns) gateRef.current?.commit();
       bargeRef.current = null;
@@ -696,8 +644,6 @@ export default function Voice() {
     b.checking = true;
     const fd = new FormData();
     fd.append("audio", b.blob, "clip.wav");
-    // What the Mac is saying, so its own voice coming back through the speakers can be recognised as echo
-    // rather than as someone talking over it.
     fd.append("said", Object.values(b.cur.texts).join(" ").slice(0, 2000));
     api("/api/backchannel", { method: "POST", body: fd })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
@@ -769,7 +715,6 @@ export default function Voice() {
     if (e.type === "resume") {
       const b = bargeRef.current;
       if (b) {
-        // The sound carried on: whatever the short clip was judged to be no longer applies.
         b.checkId++;
         b.checking = false;
         b.blob = undefined;
@@ -803,14 +748,12 @@ export default function Voice() {
     }
   };
 
-  /** Typed instead of spoken. Same pipeline, same spoken answer — it just skips transcription. */
   const send = async () => {
     const text = draft.trim();
     if (!text) return;
     setDraft("");
     const player = playerRef.current;
     if (player && !unlocked.current) {
-      // This click is the gesture iOS wants before any later audio may play itself.
       (player as HTMLMediaElement & { playsInline: boolean }).playsInline = true;
       try {
         player.src = SILENT_WAV;
@@ -818,7 +761,6 @@ export default function Voice() {
         player.pause();
         unlocked.current = true;
       } catch {
-        /* the reply may still play */
       }
     }
     if (!ctxRef.current && typeof AudioContext !== "undefined") ctxRef.current = new AudioContext();
@@ -829,7 +771,6 @@ export default function Voice() {
     setError(null);
     const player = playerRef.current;
     if (player && !unlocked.current) {
-      // iOS only plays audio a gesture started; a moment of silence here permits every later reply.
       (player as HTMLMediaElement & { playsInline: boolean }).playsInline = true;
       try {
         player.src = SILENT_WAV;
@@ -838,7 +779,6 @@ export default function Voice() {
         player.currentTime = 0;
         unlocked.current = true;
       } catch {
-        /* a later play may still work */
       }
     }
     let stream: MediaStream;
@@ -861,24 +801,18 @@ export default function Voice() {
     if (ctx.state === "suspended") await ctx.resume().catch(() => undefined);
 
     const sp = speaker();
-    // Every gate event goes through a ref, so the handler always sees the current lab settings and voice.
     const gate = createGate(ctx.sampleRate, (e) => gateHandler.current(e));
     gate.setSensitivity(sensitivity);
     gate.setSilence(labRef.current.endOfTurn);
     gate.setEndMode(labRef.current.turn);
     gate.setEcho(() => {
-      // Until the room has been heard for a moment, assume a fair amount of echo: better to be a little hard
-      // to interrupt at first than to have the Mac cut itself off with its own voice.
       const r = [...echoRatios.current].sort((a, b) => a - b);
       const coupling = r.length >= 10 ? r[Math.floor(r.length * 0.75)] : 0.25;
-      // A room that sends a lot of the reply back — laptop speakers rather than headphones — needs a wider
-      // gap before a sound counts as you, or the Mac keeps interrupting itself.
       return coupling * (sp?.recentPeak() ?? 0) * (coupling > 0.3 ? 1.8 : 1);
     });
     gateRef.current = gate;
     if (labRef.current.fillers === "words") void prepareFillers(engine, voice);
     if (labRef.current.chime && sp) {
-      // Measure this room's echo before the first reply: the gate only listens to levels while the chime plays.
       echoRatios.current = [];
       gate.setMode("paused");
       const c = chime();
@@ -921,7 +855,6 @@ export default function Voice() {
     if (nodeRef.current) nodeRef.current.onaudioprocess = null;
     streamRef.current?.getTracks().forEach((t) => t.stop());
     playerRef.current?.pause();
-    // The context stays open: it is cheap, and reopening one per conversation is not.
     levels.current = new Array(BARS).fill(0);
     who.current = new Array(BARS).fill("idle");
     go("asleep", "Not listening");
@@ -932,7 +865,6 @@ export default function Voice() {
   const previewVoice = async (id: string) => {
     setPreviewing(id);
     try {
-      // Cached server-side after the first play, so clicking through voices costs nothing.
       const r = await api(`/api/preview?engine=${encodeURIComponent(engine)}&voice=${encodeURIComponent(id)}`);
       if (!r.ok) throw new Error("preview failed");
       const el = previewRef.current;
@@ -946,7 +878,6 @@ export default function Voice() {
     }
   };
 
-  // Stick to the newest turn while you are at the bottom; leave you alone when you have scrolled up to read.
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   useEffect(() => {
@@ -1096,9 +1027,6 @@ export default function Voice() {
                   Voice: {currentVoice?.label ?? "…"}
                 </Button>
               </VoiceSelectorTrigger>
-              {/* VoiceSelector is itself the Dialog root, so the content goes straight inside it.
-                  Wrapping this in VoiceSelectorDialog nests a second dialog whose own open state stays
-                  false, and the palette silently never appears. */}
               <VoiceSelectorContent>
                 <VoiceSelectorInput placeholder={`Search ${voices.length} voices…`} />
                 <VoiceSelectorList>
@@ -1113,7 +1041,6 @@ export default function Voice() {
                             remember(`voice:${engine}`, v.id);
                             setVoiceOpen(false);
                           }}
-                          // What the search box matches on; selection is handled above.
                           value={`${v.label} ${language} ${v.gender}`}
                         >
                           <div className="flex flex-1 items-center gap-2">

@@ -40,7 +40,7 @@ ERRORS = Counter("laya_errors_total", "Requests refused or failed", ["reason"])
 LATENCY = Histogram("laya_decision_seconds", "Seconds per request", buckets=(.01, .02, .05, .1, .25, .5, 1, 2))
 
 app = FastAPI(title="laya", docs_url="/docs", redoc_url=None,
-              strict_content_type=False)  # 0.132+ rejects JSON sent without a Content-Type; keep accepting it
+              strict_content_type=False)
 _agent: Any = None
 _calibration: dict = {}
 
@@ -55,7 +55,7 @@ def auth(authorization: str = Header("")) -> None:
 
     key = api_key()
     if not key:
-        return  # unset means "bound to localhost, no auth" — the same rule the other services here use
+        return
     offered = authorization.removeprefix("Bearer ").strip()
     if not hmac.compare_digest(offered.encode(), key.encode()):
         ERRORS.labels("unauthorised").inc()
@@ -110,8 +110,6 @@ def decide(ask: Ask) -> dict:
 
     t0 = time.time()
     try:
-        # laya-mlx knows choice and score, not bool. Ask a bool as a two-option choice and map it back, so
-        # callers can use the same question shapes the other typed-decision service here accepts.
         asked, bools = {}, set()
         for name, q in ask.questions.items():
             if q.get("type") == "bool":
@@ -162,4 +160,4 @@ def metrics() -> Response:
 def warm() -> None:
     import threading
 
-    threading.Thread(target=agent, daemon=True).start()  # ~2 s of model load, off the first request
+    threading.Thread(target=agent, daemon=True).start()

@@ -1,6 +1,3 @@
-// Check the WAV envelope parser against a real reply: `node env_test.js reply.wav static/index.html`.
-// The visualiser reads the waveform rather than tapping the audio graph, so this is the only way
-// to know it parsed the engine's WAV correctly without opening a browser.
 const fs = require("fs");
 const buf = fs.readFileSync(process.argv[2]);
 const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);

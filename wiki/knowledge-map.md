@@ -1,6 +1,6 @@
 # Where knowledge lives
 
-Checked 2026-12-14 at `keonik/private-ai-stack@d6d8a5b`. `AGENTS.md` was added 2026-12-15. The repo has no ADRs and no `.claude/skills`. Most reasoning lives in `stack/README.md` (about 580 lines) and in commit bodies; PRs start at #1 (2026-11-15), so everything before that is in commits only.
+Checked 2026-12-14 at `keonik/private-ai-stack@d6d8a5b`. `AGENTS.md` was added 2026-12-15. ADRs (`docs/adr/`, added 2026-12-19) record the hard-to-reverse code decisions of the voice demo, the host watchdogs, the deployer and reasoning flags; `bun scripts/adrs.ts <paths>` lists those governing a file. The repo has no `.claude/skills`. Most reasoning lives in `stack/README.md` (about 580 lines) and in commit bodies; PRs start at #1 (2026-11-15), so everything before that is in commits only.
 
 ## By document
 

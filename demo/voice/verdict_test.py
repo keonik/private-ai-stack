@@ -15,7 +15,6 @@ from app import backchannel_verdict  # noqa: E402
 SAID = ("Once upon a time a lonely lighthouse stood on a rocky cliff, its beam cutting through the dark "
         "storm to guide lost ships safely home.")
 CASES = [
-    # (what the microphone heard, what the Mac was saying, expected)
     ("its beam cutting through the dark", SAID, "echo"),
     ("stood on a rocky cliff", SAID, "echo"),
     ("guide lost ships safely home", SAID, "echo"),
@@ -26,8 +25,8 @@ CASES = [
     ("What about the moon?", SAID, "interrupt"),
     ("Actually stop. What is the capital of France?", SAID, "interrupt"),
     ("no that is wrong", SAID, "interrupt"),
-    ("tell me about the storm", SAID, "interrupt"),   # shares words, but is a request: overlap is below 0.6
-    ("Yeah.", "", "backchannel"),                      # nothing spoken yet: still not an interruption
+    ("tell me about the storm", SAID, "interrupt"),
+    ("Yeah.", "", "backchannel"),
     ("What about the moon?", "", "interrupt"),
 ]
 

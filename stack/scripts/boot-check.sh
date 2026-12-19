@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# Did the stack come back without anybody logging in? Safe to run over ssh: an ssh login is a Background
-# session, so it does not load the Aqua LaunchAgents and does not spoil the test.
-#   ~/private-ai-stack/stack/scripts/boot-check.sh
-# This machine's own values go in the gitignored stack/local/boot-check.env:
-#   EXTRA_DAEMONS="com.example.colima"
-#   PUBLIC_URLS="https://infer.example.com/v1/models https://chat.example.com/health"
-#   API_KEY=$(command that prints a gateway key)
 OVERLAY="$(dirname "$0")/../local/boot-check.env"
 if [ -f "$OVERLAY" ]; then . "$OVERLAY"; fi
 echo "uptime:     $(uptime | sed 's/.*up //; s/,.*users.*//')"

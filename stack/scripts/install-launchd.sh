@@ -1,12 +1,7 @@
 #!/usr/bin/env bash
-# Install (or reinstall) the launchd agents: nightly backup at 03:15 and a 5-minute keepalive that
-# runs `docker compose up -d` whenever a service is missing (e.g. after Docker restarts).
-#   ./scripts/install-launchd.sh          # install
-#   ./scripts/install-launchd.sh remove   # uninstall
 set -euo pipefail
 cd "$(dirname "$0")/.."
 STACK=$PWD; DEST=$HOME/Library/LaunchAgents; UID_=$(id -u)
-# local/launchd/ is gitignored: agents for things on this machine that are not part of this repo.
 for f in launchd/*.plist local/launchd/*.plist; do
   [ -e "$f" ] || continue
   label=$(basename "$f" .plist)

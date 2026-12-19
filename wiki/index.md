@@ -12,6 +12,14 @@ Pages follow the [`wiki` skill](https://github.com/keonik/skills/blob/main/skill
 
 - [Backends and model names](decision-backends-and-model-names.md): LiteLLM as the only door, oMLX primary on a Mac, Ollama routes commented out, retired names kept as aliases.
 - [GoModel as the gateway](decision-gomodel-gateway.md): Replacing LiteLLM: GoModel at 53 MiB against 1.2 GiB, keys imported by hash, parity proven on a side-by-side instance.
+- [Voice demo engines](decision-voice-demo-engines.md): measured speech and transcription engines, the checked-in voice list, engine quirks, Smart Turn preprocessing.
+- [Voice demo turn pipeline](decision-voice-demo-turn-pipeline.md): streaming against whole replies, fillers, reopen windows, clip trimming.
+- [Voice demo access](decision-voice-demo-access.md): rate limits, tester passes and codes, what metrics may carry.
+- [Voice demo browser tests](decision-voice-demo-tests.md): one worker, WebKit scope, masked regions and tolerances.
+- [Observability signals](decision-observability-signals.md): 5xx-only failure alert, swap and memory measures, local overlays.
+- [Extraction and the synthetic OH-1 set](decision-extraction-and-synthetic-set.md): the required F wrapper and how the test reports are built.
+
+Code-level decisions that are hard to reverse are ADRs in `docs/adr/`; find the ones for a file with `bun scripts/adrs.ts <paths>`.
 
 ## Recurring problems
 

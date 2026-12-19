@@ -2,8 +2,6 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-// The same views on main's build (BASE_URL) and this one (APP_URL) must render the same pixels: icon and
-// styling dependencies change what the page looks like without failing any behavioural test.
 const APP = process.env.APP_URL ?? "http://localhost:8085";
 const BASE = process.env.BASE_URL;
 
@@ -37,7 +35,6 @@ for (const [name, open] of Object.entries(VIEWS)) {
     const file = info.snapshotPath(`${name}.png`);
     await mkdir(path.dirname(file), { recursive: true });
     await writeFile(file, await shoot(browser, BASE!, open));
-    // WebKit antialiases the voice dialog's rounded corners differently between loads (15 px seen).
     const maxDiffPixels = info.project.name === "webkit" ? 32 : 0;
     expect(await shoot(browser, APP, open)).toMatchSnapshot(`${name}.png`, { threshold: 0, maxDiffPixels });
   });

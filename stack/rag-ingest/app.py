@@ -41,7 +41,6 @@ AUDIT_LOG = Path(os.environ.get("AUDIT_LOG", "/data/audit.jsonl"))
 RECTO_URL = os.environ.get("RECTO_URL", "").strip()
 CHUNK_TOKENS = int(os.environ.get("CHUNK_TOKENS", "400"))
 CHUNK_OVERLAP = int(os.environ.get("CHUNK_OVERLAP", "60"))
-# Polling is the default: inotify does not see host-side writes through Docker Desktop bind mounts on macOS.
 WATCH_POLL = os.environ.get("WATCH_POLL", "1") == "1"
 TABLE = "chunks"
 
@@ -52,7 +51,7 @@ app = FastAPI(
     title="rag-ingest",
     version="0.1.0",
     description="Private-docs retrieval with citations. Register /openapi.json as a tool server in Open WebUI.",
-    strict_content_type=False,  # 0.132+ rejects JSON sent without a Content-Type; keep accepting it
+    strict_content_type=False,
 )
 _db = lancedb.connect(str(INDEX_DIR))
 _bm25: BM25Okapi | None = None
@@ -60,18 +59,18 @@ _bm25_ids: list[str] = []
 _src_chunks: dict[str, list[str]] = {}
 _doc_ids: set[str] = set()
 _bm25_src: list[str] = []
-META_SUFFIX = ".meta.json"  # sidecar written by extract/scripts/batch.py: {"source", "fields": {...}, "review": [...]}
+META_SUFFIX = ".meta.json"
 DOC_SUFFIXES = {".pdf", ".txt", ".md"}
 _meta: dict[str, dict] = {}
 _sources: set[str] = set()
-ACL_FILE = Path(os.environ.get("ACL_FILE", "/data/acl.json"))  # optional per-group document scoping
+ACL_FILE = Path(os.environ.get("ACL_FILE", "/data/acl.json"))
 _acl_cache: tuple[float, dict | None] = (0.0, None)
 _lock = asyncio.Lock()
 
 M_REQ = Counter("rag_requests_total", "HTTP requests", ["endpoint", "status"])
 M_LAT = Histogram("rag_request_seconds", "Request latency", ["endpoint"], buckets=(0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60, 120))
 M_EMBED = Histogram("rag_embed_seconds", "Embedding call latency", buckets=(0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30))
-M_INGESTED = Counter("rag_ingested_files_total", "Files indexed", ["result"])  # indexed | skipped | removed | error
+M_INGESTED = Counter("rag_ingested_files_total", "Files indexed", ["result"])
 M_CHUNKS = Gauge("rag_chunks", "Chunks in the index")
 M_DOCS = Gauge("rag_documents", "Documents in the index")
 M_DOCS_FIELDS = Gauge("rag_documents_with_fields", "Documents with an extracted-field sidecar")
@@ -121,7 +120,7 @@ async def _extract_pages(path: Path) -> list[tuple[int, str]]:
         return []
     reader = PdfReader(str(path))
     pages = [(i + 1, (p.extract_text() or "").strip()) for i, p in enumerate(reader.pages)]
-    if RECTO_URL and sum(len(t) for _, t in pages) < 50 * len(pages):  # looks scanned
+    if RECTO_URL and sum(len(t) for _, t in pages) < 50 * len(pages):
         async with httpx.AsyncClient(timeout=600) as c:
             r = await c.post(RECTO_URL, files={"file": (path.name, path.read_bytes())})
             r.raise_for_status()
@@ -269,7 +268,7 @@ def _maintain() -> None:
     try:
         t.compact_files()
         t.cleanup_old_versions()
-    except Exception as e:  # maintenance is best-effort
+    except Exception as e:
         _audit("maintain_error", error=str(e)[:200])
 
 
@@ -348,7 +347,7 @@ def _rrf(rank_lists: list[list[str]], k: int = 60, weights: list[float] | None =
     return scores
 
 
-BM25_WEIGHT = float(os.environ.get("BM25_WEIGHT", "3.0"))  # lexical weight in the fusion, tuned on form-heavy corpora; see README "Retrieval evaluation"
+BM25_WEIGHT = float(os.environ.get("BM25_WEIGHT", "3.0"))
 
 
 async def hybrid_search(q: str, k: int, flt: dict | None = None, scope: set[str] | None = None, mode: str = "hybrid",
@@ -379,7 +378,7 @@ async def hybrid_search(q: str, k: int, flt: dict | None = None, scope: set[str]
         fused = {i: 1.0 / (n + 1) for n, i in enumerate(bm_ranks)}
     else:
         fused = _rrf([vec_ranks, bm_ranks], weights=[1.0, BM25_WEIGHT if bm25_weight is None else bm25_weight])
-        for n, i in enumerate(_id_hits(q)):  # filename identifier matches outrank everything
+        for n, i in enumerate(_id_hits(q)):
             src = next((sname for sname, ids in _src_chunks.items() if i in ids), None)
             if allowed is None or (src is not None and any(src == a.lower() for a in allowed)):
                 fused[i] = 10.0 - n * 0.001
@@ -418,7 +417,7 @@ class QueryIn(BaseModel):
     question: str
     k: int = 6
     answer: bool = True
-    filter: dict | None = None  # restrict to documents whose extracted fields match, e.g. {"county_code": 67}
+    filter: dict | None = None
 
 
 @app.get("/health")
@@ -516,7 +515,7 @@ async def query(body: QueryIn, who: Caller = Depends()):
 async def _startup():
     _rebuild_bm25()
     _load_meta()
-    if _sweep_missing():  # files removed while we were down
+    if _sweep_missing():
         _maintain()
         _rebuild_bm25()
 
@@ -532,7 +531,7 @@ async def _startup():
                     try:
                         if await ingest_file(path, rebuild=False) >= 0:
                             done += 1
-                    except Exception as e:  # keep watching
+                    except Exception as e:
                         _audit("ingest_error", source=path.name, error=str(e)[:200])
                         M_INGESTED.labels("error").inc()
                 elif not path.exists() and path.suffix.lower() in DOC_SUFFIXES and path.name.lower() in _src_chunks:

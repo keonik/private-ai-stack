@@ -71,7 +71,7 @@ def main() -> int:
     src = Path(sys.argv[1])
     dry = "--dry-run" in sys.argv
     sys.path.insert(0, str(Path(__file__).parent))
-    from app import bucket  # the service and the fitter must bucket identically
+    from app import bucket
 
     import laya_mlx
 
