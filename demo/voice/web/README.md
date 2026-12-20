@@ -1,6 +1,6 @@
 # React + TypeScript + Vite
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Vite and React with `bun lint` (rules in `.oxlintrc.json`) and `bun check` (typescript-go). Both need bun 1.5 or later; `npm run lint`, `npm run check` and `npm run build` call them with `--no-script`, because a bare `bun lint` would run the package script.
 
 Currently, two official plugins are available:
 

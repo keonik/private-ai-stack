@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
-    "lint": "oxlint",
+    "build": "bun check --no-script && vite build",
+    "lint": "bun lint --no-script",
+    "check": "bun check --no-script",
     "preview": "vite preview",
     "test": "playwright test",
     "test:browsers": "playwright install chromium webkit"
@@ -34,8 +35,6 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "oxlint": "^1.97.0",
-    "typescript": "~7.0.2",
     "vite": "^8.4.2"
   }
 }
