@@ -28,7 +28,7 @@ no automated test.
 ```sh
 (
 set -e
-(cd demo/voice/web && npm ci --ignore-scripts && npm run test:browsers && npm run lint && npm run build)
+(cd demo/voice/web && npm ci --ignore-scripts && npm run test:browsers && npm run lint && npm run check && npm run build)  # lint and check need bun 1.5+ on PATH
 main=$(mktemp -d) && git archive origin/main demo/voice | tar x -C "$main"
 docker build --pull -t deps-voice demo/voice
 docker build --pull -t deps-voice-main "$main/demo/voice"
