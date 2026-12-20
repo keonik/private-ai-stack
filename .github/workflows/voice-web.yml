@@ -27,7 +27,10 @@ jobs:
       - name: lint (bun lint, rules in .oxlintrc.json)
         working-directory: demo/voice/web
         run: npm run lint
-      - name: typecheck (bun check) and build
+      - name: typecheck (bun check)
+        working-directory: demo/voice/web
+        run: npm run check
+      - name: build
         working-directory: demo/voice/web
         run: npm run build
       - name: images for this branch and main

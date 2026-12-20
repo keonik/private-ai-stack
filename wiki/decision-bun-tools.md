@@ -11,7 +11,7 @@ Scope is `demo/voice/web`, the only JS/TS in the repo.
 ## What changed
 
 - `npm run lint` runs `bun lint --no-script` against the same `.oxlintrc.json`. It checks the same 25 files with the same 116 rules and reports the same 10 warnings and 0 errors as oxlint 1.97.0.
-- `npm run check` and the first half of `npm run build` run `bun check --no-script` instead of `tsc -b`. Both check 19 files across the two referenced projects and find 0 errors.
+- `npm run check` runs `bun check --no-script`; `npm run build` is now `vite build` alone, since the voice Dockerfile builds in a node image with no bun, and CI runs the check as its own step. Both check 19 files across the two referenced projects and find 0 errors.
 - `oxlint` and `typescript` left `devDependencies`. Bun 1.5 or later must be on `PATH`; CI installs 1.5.0 with `oven-sh/setup-bun`.
 - `--no-script` is needed because a package script named `lint` or `check` makes the bare bun command run that script.
 

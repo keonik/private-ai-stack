@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "bun check --no-script && vite build",
+    "build": "vite build",
     "lint": "bun lint --no-script",
     "check": "bun check --no-script",
     "preview": "vite preview",
