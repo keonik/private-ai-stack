@@ -19,13 +19,18 @@ jobs:
         with: { ref: main, path: main-src }
       - uses: actions/setup-node@v7
         with: { node-version: 26 }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.5.0 }
       - name: install
         working-directory: demo/voice/web
         run: npm ci --ignore-scripts && npm run test:browsers -- --with-deps
-      - name: lint
+      - name: lint (bun lint, rules in .oxlintrc.json)
         working-directory: demo/voice/web
         run: npm run lint
-      - name: typecheck and build
+      - name: typecheck (bun check)
+        working-directory: demo/voice/web
+        run: npm run check
+      - name: build
         working-directory: demo/voice/web
         run: npm run build
       - name: images for this branch and main
