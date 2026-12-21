@@ -551,17 +551,39 @@ async def upstream(method: str, path: str, **kw) -> httpx.Response:
     return r
 
 
+def _warm_interval() -> float:
+    try:
+        return max(0.0, float(os.environ.get("VOICE_WARM_INTERVAL_S", "0")))
+    except ValueError:
+        return 0.0
+
+
+WARM_INTERVAL_S = _warm_interval()
+
+
 @app.on_event("startup")
 async def warm_forever() -> None:
-    """Keep the three models resident.
+    """Optionally keep the three models resident. Off unless `VOICE_WARM_INTERVAL_S` is a positive number.
 
     oMLX pools models and evicts the least recently used, so the first visitor after a quiet spell pays
     the load: measured 3.65 s to synthesise a five-second clip cold against 1.19 s warm, and 4.09 s to
-    transcribe it against 0.49 s. A demo that is slow exactly when someone new arrives is not a demo.
-    One cheap round trip every few minutes keeps all three hot; the TTS warm-up produces the audio that
-    warms transcription, so it costs one synthesis rather than a stored fixture.
+    transcribe it against 0.49 s. The owner accepts that cost (about 3-4 s on the first request after
+    idle): a warm-up every few minutes defeats oMLX's 15-minute idle unload and holds Kokoro and
+    Parakeet in memory forever. So the default is no warm-up and no `voice_warm_*` series at all.
+    With an interval set, one cheap round trip per interval keeps all three hot; the TTS warm-up produces
+    the audio that warms transcription, so it costs one synthesis rather than a stored fixture.
+    The catalogue is still refreshed every few minutes either way: that only lists models, it loads none.
     """
     import asyncio
+
+    async def catalogue_loop() -> None:
+        while True:
+            await asyncio.sleep(240)
+            if BASE and KEY and ENABLED:
+                try:
+                    await refresh_catalogue()
+                except Exception:  # noqa: BLE001 — the last catalogue stands
+                    pass
 
     async def loop() -> None:
         while True:
@@ -600,10 +622,10 @@ async def warm_forever() -> None:
                     warm_result("answering", True)
                 except Exception:  # noqa: BLE001
                     warm_result("answering", False)
-            await asyncio.sleep(240)
+            await asyncio.sleep(WARM_INTERVAL_S)
 
     asyncio.create_task(refresh_catalogue())
-    asyncio.create_task(loop())
+    asyncio.create_task(loop() if WARM_INTERVAL_S > 0 else catalogue_loop())
     asyncio.create_task(asyncio.to_thread(smart_turn))
 
 
