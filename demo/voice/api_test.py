@@ -76,14 +76,16 @@ def main() -> None:
 
     assert c.get("/api/health").json()["ok"]
 
-    # Warm-up is opt-in: off by default, and an off loop exports no voice_warm_* sample.
-    assert app.WARM_INTERVAL_S == 0, "the warm-up loop is off unless VOICE_WARM_INTERVAL_S is set"
+    # Warm-up is opt-in: off by default, and an off loop exports no voice_warm_* sample. CI also runs this
+    # file against main's image, which predates the setting, hence the hasattr guard.
     samples = [l for l in app.render_metrics().splitlines() if l.startswith("voice_warm_") and not l.startswith("#")]
     assert samples == [], samples
-    for raw, want in (("", 0.0), ("0", 0.0), ("junk", 0.0), ("-5", 0.0), ("240", 240.0)):
-        os.environ["VOICE_WARM_INTERVAL_S"] = raw
-        assert app._warm_interval() == want, (raw, app._warm_interval())
-    del os.environ["VOICE_WARM_INTERVAL_S"]
+    if hasattr(app, "WARM_INTERVAL_S"):
+        assert app.WARM_INTERVAL_S == 0, "the warm-up loop is off unless VOICE_WARM_INTERVAL_S is set"
+        for raw, want in (("", 0.0), ("0", 0.0), ("junk", 0.0), ("-5", 0.0), ("240", 240.0)):
+            os.environ["VOICE_WARM_INTERVAL_S"] = raw
+            assert app._warm_interval() == want, (raw, app._warm_interval())
+        del os.environ["VOICE_WARM_INTERVAL_S"]
     print(f"voice api: all checks passed (smart turn p={turn['probability']})")
 
 
