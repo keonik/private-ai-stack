@@ -19,6 +19,7 @@ Pages follow the [`wiki` skill](https://github.com/keonik/skills/blob/main/skill
 
 - [Model retirement](problem-model-retirement.md): deleting a model from the engine breaks callers, warm-ups and alerts unless every list follows.
 - [Dependency and image drift](problem-dependency-drift.md): floating tags, cached base images and the sweeps that pin them.
+- [Dependency holds](problem-dependency-holds.md): fixes waiting on upstream, checked on every security run.
 - [Host outages on macOS](problem-host-outages.md): login agents, colima, bind mounts; the incidents and where each is written up.
 - [Keeping the repo public-safe](problem-public-hygiene.md): machine-specific details creep back in; the overlay that keeps them out.
 - [Doc drift](problem-doc-drift.md): where the docs disagree with the code, found 2026-12-14.
