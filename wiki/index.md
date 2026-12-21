@@ -12,6 +12,7 @@ Pages follow the [`wiki` skill](https://github.com/keonik/skills/blob/main/skill
 
 - [Backends and model names](decision-backends-and-model-names.md): LiteLLM as the only door, oMLX primary on a Mac, Ollama routes commented out, retired names kept as aliases.
 - [GoModel as the gateway](decision-gomodel-gateway.md): Replacing LiteLLM: GoModel at 53 MiB against 1.2 GiB, keys imported by hash, parity proven on a side-by-side instance.
+- [bun lint and bun check](decision-bun-tools.md): voice web UI lint and type check on bun 1.5's own tools; Playwright and npm stay.
 - [Voice demo engines](decision-voice-demo-engines.md): measured speech and transcription engines, the checked-in voice list, engine quirks, Smart Turn preprocessing.
 - [Voice demo turn pipeline](decision-voice-demo-turn-pipeline.md): streaming against whole replies, fillers, reopen windows, clip trimming.
 - [Voice demo access](decision-voice-demo-access.md): rate limits, tester passes and codes, what metrics may carry.
