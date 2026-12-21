@@ -246,6 +246,7 @@ docker build -t voice-demo . && docker run -p 8080:8080 \
 | `TTS_MODEL` | `kokoro-tts` | speech |
 | `DAILY_BUDGET` | `2000` | requests per UTC day before the demo closes itself |
 | `DEMO_ENABLED` | `1` | set to `0` to take it down without redeploying |
+| `VOICE_WARM_INTERVAL_S` | `0` | seconds between keep-warm round trips; `0` is off, see [why](#why-it-does-not-keep-itself-warm) |
 
 ## Models: discovered, not listed
 
@@ -358,9 +359,9 @@ Beyond those: a four megabyte upload ceiling (about two minutes of audio), four 
 text into the chat and speech steps, and a kill switch (`DEMO_ENABLED=0`). Give the demo its own API key
 on the endpoint so it can be rate-limited and revoked without touching anything else.
 
-## Why it keeps itself warm
+## Why it does not keep itself warm
 
-Models are pooled and evicted, so the first visitor after a quiet spell pays the load. Measured on the
+Models are pooled and evicted, so the first request after a quiet spell pays the load. Measured on the
 reference machine, five seconds of audio:
 
 | | cold | warm |
@@ -369,6 +370,12 @@ reference machine, five seconds of audio:
 | transcribe | 4.09 s | **0.49 s** (10× realtime) |
 | answer | — | **0.45 s** |
 
-A round trip every four minutes keeps all three resident. The warm-up synthesises one word and feeds
-that audio straight into transcription, so it warms two models for the price of one and needs no
-fixture file.
+The demo used to send a round trip every four minutes to keep all three resident. That defeated oMLX's
+15-minute idle unload, so Kokoro and Parakeet stayed in memory around the clock for a demo that is mostly idle.
+The owner accepted the cost instead: the first request after idle pays a cold load of about 3-4 s. The
+warm-up is now **off by default**, and while it is off the app exports no `voice_warm_*` series (no alert
+reads them). The catalogue is still refreshed on startup and every four minutes; that lists models and loads none.
+
+To bring it back, set `VOICE_WARM_INTERVAL_S` to a positive number of seconds (for example `240`). Each
+round trip synthesises one word and feeds that audio straight into transcription, so it warms two models for
+the price of one and needs no fixture file.

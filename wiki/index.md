@@ -17,6 +17,7 @@ Pages follow the [`wiki` skill](https://github.com/keonik/skills/blob/main/skill
 - [Voice demo turn pipeline](decision-voice-demo-turn-pipeline.md): streaming against whole replies, fillers, reopen windows, clip trimming.
 - [Voice demo access](decision-voice-demo-access.md): rate limits, tester passes and codes, what metrics may carry.
 - [Voice demo browser tests](decision-voice-demo-tests.md): one worker, WebKit scope, masked regions and tolerances.
+- [Voice warm-up off](decision-voice-warmup-off.md): the demo's keep-warm loop is opt-in so oMLX can unload idle speech models.
 - [Observability signals](decision-observability-signals.md): 5xx-only failure alert, swap and memory measures, local overlays.
 - [Extraction and the synthetic OH-1 set](decision-extraction-and-synthetic-set.md): the required F wrapper and how the test reports are built.
 
