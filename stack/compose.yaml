@@ -27,7 +27,7 @@ services:
       retries: 20
 
   litellm:
-    image: ghcr.io/berriai/litellm:v1.112.0
+    image: ghcr.io/berriai/litellm:v1.112.9
     restart: unless-stopped
     depends_on:
       postgres:
@@ -82,7 +82,7 @@ services:
       retries: 10
 
   open-webui:
-    image: ghcr.io/open-webui/open-webui:v0.14.0
+    image: ghcr.io/open-webui/open-webui:v0.14.3
     restart: unless-stopped
     depends_on:
       litellm:
@@ -140,7 +140,7 @@ services:
   # ---- Linux only: Ollama in a container with GPU. On Mac, run Ollama on the host. ----
   ollama:
     profiles: ["linux"]
-    image: ollama/ollama:0.40.22
+    image: ollama/ollama:0.40.25
     restart: unless-stopped
     volumes:
       - ollama_data:/root/.ollama
@@ -157,7 +157,7 @@ services:
   # ---- Observability (optional): docker compose --profile obs up -d  → Grafana at :3001 ----
   prometheus:
     profiles: ["obs"]
-    image: prom/prometheus:v3.16.0
+    image: prom/prometheus:v3.17.0
     restart: unless-stopped
     environment:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
@@ -207,7 +207,7 @@ services:
 
   alloy:
     profiles: ["obs"]
-    image: grafana/alloy:v1.22.0
+    image: grafana/alloy:v1.22.1
     restart: unless-stopped
     command: ["run", "--server.http.listen-addr=0.0.0.0:12345", "/etc/alloy"]  # every .alloy file, so a gitignored local.alloy is picked up
     volumes:
@@ -231,7 +231,7 @@ services:
 
   grafana:
     profiles: ["obs"]
-    image: grafana/grafana:12.4.16
+    image: grafana/grafana:12.4.17
     restart: unless-stopped
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}
