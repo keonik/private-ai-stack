@@ -22,6 +22,12 @@ usage:
   retention_days: 90
 budgets:
   enabled: true
+  user_paths:
+    - path: /keys/pi
+      limits:
+        - period: monthly
+          amount: 50
+
 tagging:
   headers:
     - header: X-Gateway-Client
@@ -38,6 +44,12 @@ providers:
     base_url: ${QWEN_BASE_URL}
     models:
       - id: qwen3.6-35b-a3b
+  alt:
+    type: openai
+    api_key: ${ALT_API_KEY}
+    base_url: ${ALT_BASE_URL}
+    models:
+      - id: qwen3.6-35b-a3b
   omlx:
     type: openai
     api_key: ${OMLX_API_KEY}
@@ -52,6 +64,14 @@ providers:
 virtual_models:
   - source: local/chat
     targets:
+      - provider: qwen
+        model: qwen3.6-35b-a3b
+  - source: local/chat-alt
+    strategy: failover
+    timeout: 12
+    targets:
+      - provider: alt
+        model: qwen3.6-35b-a3b
       - provider: qwen
         model: qwen3.6-35b-a3b
   - source: local/chat-small
