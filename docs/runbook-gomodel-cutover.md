@@ -52,6 +52,25 @@ What a rollback leaves behind:
 - A key issued on GoModel during the soak does not exist in LiteLLM. Issue every new key in both until retirement (`scripts/new-key.sh` and `scripts/new-gomodel-key.sh`), or roll back before issuing any.
 - Budgets: GoModel has no lifetime budget. The `pi` key's $50 is a $50 monthly budget on `/keys/pi` in `gomodel/config.yaml`, enforced with a 429 `budget_exceeded`. Local models cost almost nothing, so neither limit is reached in practice.
 
+## Automatic rollback
+
+`scripts/gateway-watchdog.py` checks the public gateway every minute while armed and runs the rollback command when any of these holds:
+
+- the gateway's health probe fails twice in a row while the same probe through LiteLLM succeeds (when both fail, the engine is the problem and a rollback would not help);
+- more than 1% of the requests in the last five minutes answered 5xx (at least 20 requests);
+- the chat p95 in the last five minutes is over twice the p95 of the previous 24 hours, twice in a row, and the LiteLLM probe is not itself slow;
+- the captcha client's error rate (status 400 and up) in the last five minutes is over twice its previous 24 hours, and at least three points above (at least 30 requests).
+
+It reads the proxy's access log, so it needs no extra metric. Every check and every rollback is one JSON line in its state directory's `watchdog.log`. Configure it from an env file in the gitignored overlay (gateway URL, the file holding a probe token, the standby URL and token file, the access log, the state directory and `WD_ROLLBACK_CMD`, the one-step rollback above); see the top of the script for the variables.
+
+```sh
+scripts/gateway-watchdog.py --env-file local/gateway-watchdog.env --baseline
+scripts/gateway-watchdog.py --env-file local/gateway-watchdog.env --arm
+scripts/gateway-watchdog.py --env-file local/gateway-watchdog.env
+```
+
+The first records the pre-cutover baseline from the last 24 hours of the log, the second arms it just after the cutover, the third is the loop a login agent runs. A rollback disarms it, so it cannot flap; `--arm` re-arms it after a new cutover. Prove it once before relying on it: arm it, point its gateway probe at a dead port, and watch it roll back within two minutes.
+
 ## Soak
 
 Seven days on GoModel with LiteLLM idle beside it. Each day:
