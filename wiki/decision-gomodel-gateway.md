@@ -40,9 +40,25 @@ Measured on a throwaway GoModel with this repo's config on Postgres, against the
 
 - Metric names change (`gomodel_*`), and the `model` label is the target model, not the name the client sent. `local/chat`, `local/chat-small` and `local/chat-code` are one series.
 - Time to first token and seconds per output token have no metric. The Postgres spend-log panels have no equivalent; usage is in GoModel's own store, reachable through `/admin/usage/*`.
-- Budgets reset every period. The `pi` key's $50 lifetime budget does not carry over; local models cost nothing.
+- Budgets reset every period (hourly, daily, weekly or monthly); there is no lifetime budget. The `pi` key's $50 lifetime budget became a $50 monthly budget on `/keys/pi`. Proved on a throwaway with a $0.00002 daily limit: the request that crossed it answered 200, the next answered 429 `budget_exceeded`. What is lost: the lifetime total, and the budget now applies to every key under `/keys/pi`. GoModel prices oMLX models from model metadata, so spend is a few millionths of a dollar a request.
 - The data directory holds keys, usage and request logs, so it needs a volume. A container without one lost its imported keys on restart.
 - 2026-12-18: `image` (`z-image-turbo`) logged a 502 on start because its engine was not running. Superseded the same day: the model and its engine were removed from LiteLLM and GoModel.
+
+## Follow-ups proved on 2026-12-22
+
+- `local/chat-alt` (#26) is mirrored: a failover virtual model that tries the second MLX server (`ALT_BASE_URL`) with a 12 s timeout, then `qwen3.6-35b-a3b` on the main server. On fake backends: alt healthy answered from alt in 0.25 s; alt slow answered from the main route after 12.0 s; alt down answered from the main route after 2.8 s (GoModel's two retries; LiteLLM's route had none).
+- Resources under the hourly captcha burst shape (0.7 requests a second to each gateway, 150 s of real corpus images, interleaved with a direct call to oMLX, 00:37, `scripts/gateway-burst.py`):
+
+| | LiteLLM | GoModel |
+|---|---|---|
+| idle memory | 1256 MiB | 40 MiB |
+| burst memory, max | 1256 MiB | 45 MiB |
+| idle CPU | 5.9% | 0.4% |
+| burst CPU, mean (max) | 5.2% (16.8%) | 0.7% (4.1%) |
+| added latency p50, against direct | +58 ms | -11 ms |
+| added latency p95 | +270 ms | +272 ms |
+
+  The p95 is noise from oMLX's own spread (direct p50 374 ms, p95 698 ms); the p50 gap is the measured overhead. Memory is the container figure from `docker stats`.
 
 ## Rollout
 

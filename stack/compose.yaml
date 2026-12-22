@@ -91,6 +91,8 @@ services:
       OMLX_BASE_URL: ${OMLX_BASE_URL:-http://host.docker.internal:8000/v1}
       OMLX_API_KEY: ${OMLX_API_KEY:-unused}
       QWEN_BASE_URL: ${QWEN_BASE_URL:-${OMLX_BASE_URL:-http://host.docker.internal:8000/v1}}
+      ALT_BASE_URL: ${ALT_BASE_URL:-http://host.docker.internal:8110/v1}
+      ALT_API_KEY: ${ALT_API_KEY:-unused}
     volumes:
       - ./gomodel/config.yaml:/app/config/config.yaml:ro
       - gomodel_data:/app/data
