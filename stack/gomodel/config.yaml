@@ -8,6 +8,24 @@ http:
 resilience:
   retry:
     max_retries: 2
+storage:
+  type: postgresql
+  postgresql:
+    url: ${GOMODEL_DATABASE_URL}
+logging:
+  enabled: true
+  log_bodies: false
+  log_headers: false
+  retention_days: 14
+usage:
+  enabled: true
+  retention_days: 90
+budgets:
+  enabled: true
+tagging:
+  headers:
+    - header: X-Gateway-Client
+      do_not_pass: true
 metrics:
   enabled: true
   caller_dimensions:
