@@ -44,12 +44,22 @@ providers:
     base_url: ${QWEN_BASE_URL}
     models:
       - id: qwen3.6-35b-a3b
+    resilience:
+      circuit_breaker:
+        enabled: false
   alt:
     type: openai
     api_key: ${ALT_API_KEY}
     base_url: ${ALT_BASE_URL}
     models:
       - id: qwen3.6-35b-a3b
+    resilience:
+      retry:
+        max_retries: 0
+      circuit_breaker:
+        failure_threshold: 3
+        timeout: 60s
+        slow_call_threshold: 4s
   omlx:
     type: openai
     api_key: ${OMLX_API_KEY}
@@ -68,7 +78,7 @@ virtual_models:
         model: qwen3.6-35b-a3b
   - source: local/chat-alt
     strategy: failover
-    timeout: 12
+    timeout: 6
     targets:
       - provider: alt
         model: qwen3.6-35b-a3b
