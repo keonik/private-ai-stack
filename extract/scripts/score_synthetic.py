@@ -26,12 +26,11 @@ def norm(v):
 def loose(v):
     """Case, punctuation and possessive differences are formatting, not extraction errors:
     "Licking County Sheriff's Office" is the same answer as "LICKING COUNTY SHERIFFS OFFICE"."""
-    # strip apostrophes first, so "Sheriff's" becomes "Sheriffs" rather than "Sheriff s"
     return re.sub(r"[^a-z0-9]+", " ", re.sub(r"['\u2019]", "", norm(v))).strip()
 
 
 def score(labels: dict, d: Path) -> dict:
-    res = {k: [0, 0, 0] for k in TEXT}  # exact, total, loose
+    res = {k: [0, 0, 0] for k in TEXT}
     conf = {k: {"tp": 0, "fp": 0, "fn": 0, "tn": 0} for k in BOOL}
     misses: list[str] = []
     n = 0

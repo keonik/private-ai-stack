@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Dump Postgres (--clean so restore replaces, not appends) + tar every volume + the RAG data dir
-# into backups/<timestamp>.tar.gz. Safe to run while the stack is up.
-# KEEP=n keeps only the newest n tarballs (default 7; 0 = keep all).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 KEEP=${KEEP:-7}

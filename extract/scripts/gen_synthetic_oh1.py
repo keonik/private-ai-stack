@@ -20,8 +20,6 @@ from pathlib import Path
 from reportlab.lib.pagesizes import letter
 from reportlab.pdfgen import canvas
 
-# City, county code and the agency that would actually file the report — kept consistent so the set
-# does not read as obviously fake to someone who knows these forms.
 PLACES = [
     ("Columbus", 25, "COLUMBUS DIVISION OF POLICE"),
     ("Dayton", 57, "DAYTON POLICE DEPARTMENT"),
@@ -34,8 +32,6 @@ OFFICERS = ["Reyes, Marta", "Okafor, Daniel", "Lindqvist, Erik", "Boateng, Yaa",
 ROADS = ["Infirmary Rd", "Cemetery Pike", "State Route 4", "Granville Pike", "Morse Road", "Clough Pike",
          "Gravel Pit Road", "Butler St", "Navarre Ave", "Summit Pkwy"]
 
-# Each template fixes the four booleans. The last two exist to catch the mistakes a small model
-# actually makes: a citation that is not alcohol, and an animal named only in the code legend.
 TEMPLATES = [
     ("Unit 1 was travelling {dir} on {road} and struck a deer that entered the roadway. The vehicle "
      "sustained front end damage. No injuries were reported.",
@@ -63,8 +59,6 @@ TEMPLATES = [
      dict(animal=True, ped=False, alc=False, inj=True)),
 ]
 
-# Drawn on every page exactly as the state form does: the legend text is what makes a naive extractor
-# report animals and fatalities on reports that mention neither.
 LEGEND = [
     "INJURIES     1 - FATAL     2 - SUSPECTED SERIOUS     3 - SUSPECTED MINOR     4 - POSSIBLE     5 - NO APPARENT INJURY",
     "UNIT IN ERROR     98 - ANIMAL     99 - UNKNOWN",

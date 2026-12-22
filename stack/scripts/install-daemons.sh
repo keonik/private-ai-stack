@@ -1,14 +1,4 @@
 #!/usr/bin/env bash
-# Install the agents in launchd/daemons/ (and the gitignored local/launchd/daemons/) as system daemons, so they run from boot with nobody logged in.
-#
-#   ./scripts/install-daemons.sh          # render, then print the one sudo command to run
-#   sudo ./scripts/install-daemons.sh go  # do it (retires the matching user agents first)
-#   sudo ./scripts/install-daemons.sh remove
-#
-# Why: a LaunchAgent only loads once somebody logs in. On 2026-09-28 this Mac rebooted to the login window
-# and the public endpoint was down for three hours while the tunnels and colima — already a daemon — carried
-# on. These jobs run as the user whose files they touch, with HOME set, because launchd gives a daemon
-# neither; running them as root would read /var/root and write logs nobody reads.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 STACK=$PWD
@@ -43,7 +33,6 @@ case "${1:-}" in
     render
     for f in "$RENDER"/*.plist; do
       label=$(basename "$f" .plist)
-      # One job, one copy: retire the user agent of the same name before the daemon takes over.
       sudo -u "$OWNER" launchctl bootout "gui/$(id -u "$OWNER")/$label" 2>/dev/null || true
       agent="$HOME_DIR/Library/LaunchAgents/$label.plist"
       [ -f "$agent" ] && mv "$agent" "$agent.disabled" && echo "retired agent $label"

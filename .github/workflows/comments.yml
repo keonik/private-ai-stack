@@ -1,0 +1,13 @@
+name: comment ratchet
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  comments:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: install ast-grep
+        run: pip install ast-grep-cli
+      - name: ratchet test
+        run: scripts/comments.test.sh
+      - name: no new comments
+        run: scripts/comments.sh check

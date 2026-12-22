@@ -4,14 +4,6 @@ export type Phase = "asleep" | "listening" | "hearing" | "thinking" | "speaking"
 
 const BARS = 72;
 
-/**
- * One circular object with five states, the vocabulary borrowed from the Persona component.
- *
- * The difference is that four of the five are driven by real amplitude rather than a canned animation
- * — your microphone on one side, the reply's waveform on the other. Only `thinking` has nothing to
- * listen to, so only that one is synthesised, which keeps loading as this object being busy rather
- * than a spinner appearing beside it.
- */
 export function Ring({
   phase,
   levels,
@@ -62,7 +54,6 @@ export function Ring({
       const breathe = 1 + Math.sin(t * 1.6) * (p === "asleep" ? 0.012 : 0.02);
       const tone = p === "asleep" ? idle : p === "listening" || p === "hearing" ? you : mac;
 
-      // Where the gate opens, so a voice that is not clearing it explains itself.
       if (p === "listening" || p === "hearing") {
         ctx.beginPath();
         ctx.arc(cx, cy, R * breathe + 4 + Math.min(0.95, threshold.current) * reach, 0, Math.PI * 2);

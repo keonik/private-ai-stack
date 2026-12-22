@@ -9,7 +9,7 @@ class Chunk:
     source: str
     page: int
     text: str
-    acl: str = "*"   # chunk-level access tag; filtered at query time (see phi-pattern.md)
+    acl: str = "*"
 
 def window(text: str, size: int, overlap: int) -> list[str]:
     words = text.split()

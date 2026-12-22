@@ -31,7 +31,6 @@ MODEL_URL = f"https://huggingface.co/pipecat-ai/smart-turn-v3/resolve/main/{MODE
 
 def _hz_to_mel(f):
     f = np.asarray(f, dtype=np.float64)
-    # Slaney: linear below 1 kHz, logarithmic above.
     return np.where(f < 1000.0, 3.0 * f / 200.0, 15.0 + 27.0 * np.log(np.maximum(f, 1e-9) / 1000.0) / np.log(6.4))
 
 
@@ -49,11 +48,11 @@ def _mel_filters() -> np.ndarray:
     up = slopes[:, 2:] / diff[1:]
     bank = np.maximum(0.0, np.minimum(down, up))
     bank *= (2.0 / (filter_freqs[2:N_MELS + 2] - filter_freqs[:N_MELS]))[None, :]
-    return bank  # (201, 80)
+    return bank
 
 
 _FILTERS = _mel_filters()
-_WINDOW = np.hanning(N_FFT + 1)[:-1]  # periodic Hann, as Whisper uses
+_WINDOW = np.hanning(N_FFT + 1)[:-1]
 
 
 def features(audio: np.ndarray) -> np.ndarray:
@@ -61,12 +60,12 @@ def features(audio: np.ndarray) -> np.ndarray:
     x = np.asarray(audio, dtype=np.float32)
     n = SECONDS * SAMPLE_RATE
     x = x[-n:] if x.size > n else np.pad(x, (n - x.size, 0))
-    x = (x - x.mean()) / np.sqrt(x.var() + 1e-7)                       # do_normalize=True
-    padded = np.pad(x.astype(np.float64), N_FFT // 2, mode="reflect")   # center=True
+    x = (x - x.mean()) / np.sqrt(x.var() + 1e-7)
+    padded = np.pad(x.astype(np.float64), N_FFT // 2, mode="reflect")
     frames = np.lib.stride_tricks.sliding_window_view(padded, N_FFT)[::HOP]
-    power = np.abs(np.fft.rfft(frames * _WINDOW, axis=1)) ** 2          # (801, 201)
-    mel = np.maximum(1e-10, power @ _FILTERS)                            # (801, 80)
-    log = np.log10(mel).T[:, :-1]                                        # (80, 800), last frame dropped
+    power = np.abs(np.fft.rfft(frames * _WINDOW, axis=1)) ** 2
+    mel = np.maximum(1e-10, power @ _FILTERS)
+    log = np.log10(mel).T[:, :-1]
     log = np.maximum(log, log.max() - 8.0)
     return ((log + 4.0) / 4.0).astype(np.float32)[None]
 
@@ -90,7 +89,7 @@ class SmartTurn:
         self.session = ort.InferenceSession(str(model_path), sess_options=opts, providers=["CPUExecutionProvider"])
         self.input = self.session.get_inputs()[0].name
         self.threshold = threshold
-        self.predict(np.zeros(SAMPLE_RATE, dtype=np.float32))  # the first run is several times slower
+        self.predict(np.zeros(SAMPLE_RATE, dtype=np.float32))
 
     def predict(self, audio: np.ndarray) -> dict:
         t0 = time.perf_counter()

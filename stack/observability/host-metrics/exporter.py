@@ -16,8 +16,8 @@ import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 PORT = int(os.environ.get("PORT", "9419"))
-BIND = os.environ.get("HOST_METRICS_BIND", "127.0.0.1")  # loopback: Colima containers still reach it via host.docker.internal
-MOUNTS = [m for m in os.environ.get("MOUNTS", "/").split(",") if m]  # add mounts comma-separated
+BIND = os.environ.get("HOST_METRICS_BIND", "127.0.0.1")
+MOUNTS = [m for m in os.environ.get("MOUNTS", "/").split(",") if m]
 
 
 def sh(cmd):
@@ -57,8 +57,6 @@ def memory():
     def p(name):
         return int(pages.get(name, 0)) * page
 
-    # macOS keeps almost all RAM occupied by file cache, so "total minus free" is useless for alerting.
-    # These follow Activity Monitor: Memory Used = app + wired + compressed, with cache counted separately.
     free = p("Pages free") + p("Pages speculative")
     app = max(p("Anonymous pages") - p("Pages purgeable"), 0)
     wired, comp = p("Pages wired down"), p("Pages occupied by compressor")
@@ -69,7 +67,7 @@ def memory():
     out.append("host_memory_cached_bytes %d" % (p("File-backed pages") + p("Pages purgeable")))
     out.append("host_memory_free_bytes %d" % free)
     pressure = sh("sysctl -n kern.memorystatus_vm_pressure_level").strip()
-    if pressure.isdigit():  # 1 normal, 2 warning, 4 critical
+    if pressure.isdigit():
         out.append("host_memory_pressure_level %s" % pressure)
     sw = re.search(r"used = ([\d.]+)([MG])", sh("sysctl -n vm.swapusage"))
     if sw:

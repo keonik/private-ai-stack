@@ -1,42 +1,28 @@
-// Everything that touches raw audio, kept out of React so it can be replayed and tested on its own.
-// The gate below was written twice before it worked; `vad_sim.js` at the project root replays it.
 
 export const OUT_RATE = 16_000;
-export const BLOCK = 2048; // ~46 ms at 44.1 kHz: fine enough to catch a short word
-export const SILENCE_MS = 700; // default pause that ends your turn; adjustable per conversation
-export const MIN_SPEECH_MS = 200; // shorter than this is a cough, not a sentence
-export const MAX_TURN_MS = 30_000; // a stuck gate must not upload minutes of audio
-export const PREROLL_MS = 400; // kept before speech is detected, so the first word survives
-const FLOOR_WIN = 40; // ~1.8 s of history behind the noise-floor estimate
-const BARGE_MS = 260; // talking over the reply takes a little more than starting a turn does
-const BARGE_MARGIN = 2.2; // how far above the reply's expected echo your voice has to be
+export const BLOCK = 2048;
+export const SILENCE_MS = 700;
+export const MIN_SPEECH_MS = 200;
+export const MAX_TURN_MS = 30_000;
+export const PREROLL_MS = 400;
+const FLOOR_WIN = 40;
+const BARGE_MS = 260;
+const BARGE_MARGIN = 2.2;
 
-/**
- * listen — normal: open a turn when you speak.
- * paused — measure levels only; used while the reply plays when interrupting is off.
- * barge  — the reply is playing and you may talk over it. The gate is told how loud the reply's own echo is
- *          expected to be right now and only opens for sound clearly above that.
- */
 export type GateMode = "listen" | "paused" | "barge";
 
 export type Sensitivity = "high" | "normal" | "low";
 
-// Two thresholds, not one. Opening a turn should take a clear signal; continuing it should not, or the
-// gaps between words end the turn early.
 export const SENSITIVITY: Record<Sensitivity, { start: number; keep: number; abs: number }> = {
   high: { start: 1.9, keep: 1.35, abs: 0.0006 },
   normal: { start: 2.6, keep: 1.7, abs: 0.001 },
   low: { start: 4.0, keep: 2.4, abs: 0.002 },
 };
 
-export const PAUSE_MS = 300; // a pause worth asking Smart Turn about
-const RESUME_MS = 120; // voice after a pause that means you carried on
-const SMART_MAX_SILENCE_MS = 2500; // smart mode: an utterance nobody committed closes itself after this
+export const PAUSE_MS = 300;
+const RESUME_MS = 120;
+const SMART_MAX_SILENCE_MS = 2500;
 
-/**
- * pause  — "turn" fires after a fixed silence (the original behaviour).
- * smart  — no "turn" event; the page asks Smart Turn at every "pause" and commits the utterance itself.
- */
 export type EndMode = "pause" | "smart";
 
 export type GateEvent =
@@ -46,7 +32,6 @@ export type GateEvent =
   | { type: "resume" }
   | { type: "turn"; blob: Blob; seconds: number };
 
-/** The speech gate: feed it blocks of PCM, it tells you when a turn started and hands you the audio. */
 export function createGate(sampleRate: number, onEvent: (e: GateEvent) => void) {
   let sens = SENSITIVITY.normal;
   let floorHist: number[] = [];
@@ -80,13 +65,11 @@ export function createGate(sampleRate: number, onEvent: (e: GateEvent) => void) 
     setSensitivity(s: Sensitivity) {
       sens = SENSITIVITY[s] ?? SENSITIVITY.normal;
     },
-    /** While the reply plays, keep measuring levels but never open a turn — it must not answer itself. */
     setPaused(p: boolean) {
       this.setMode(p ? "paused" : "listen");
     },
     setMode(m: GateMode) {
       if (m === mode) return;
-      // Never throw away a turn that is already open: in barge mode that is you, talking over the reply.
       if (m === "paused" || !speaking) reset();
       mode = m;
     },
@@ -99,18 +82,15 @@ export function createGate(sampleRate: number, onEvent: (e: GateEvent) => void) 
     setEndMode(m: EndMode) {
       endMode = m;
     },
-    /** Close the current utterance: what follows is a new one. Used once a smart turn can no longer reopen. */
     commit() {
       if (speaking) reset();
     },
-    /** How much of the open utterance was actually voice, in ms — a backchannel is short. */
     get voicedMs() {
       return voicedMs;
     },
     get speaking() {
       return speaking;
     },
-    /** Expected echo of the reply at this instant, in the same units as the microphone's RMS. */
     setEcho(fn: () => number) {
       echo = fn;
     },
@@ -126,9 +106,6 @@ export function createGate(sampleRate: number, onEvent: (e: GateEvent) => void) 
       for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
       const rms = Math.sqrt(sum / buf.length);
 
-      // The floor is the 20th percentile of recent history: what the room sounds like when nobody is
-      // talking. A running average was tried first and is wrong — too slow in the first second, and
-      // dragged upward by the very speech trying to clear it.
       floorHist.push(rms);
       if (floorHist.length > FLOOR_WIN) floorHist.shift();
       const sorted = [...floorHist].sort((a, b) => a - b);
@@ -147,8 +124,6 @@ export function createGate(sampleRate: number, onEvent: (e: GateEvent) => void) 
         prerollFrames += copy.length;
         const maxFrames = (PREROLL_MS / 1000) * sampleRate;
         while (prerollFrames > maxFrames) prerollFrames -= preroll.shift()!.length;
-        // Decay rather than reset: speech is not continuous, and zeroing this on the first quiet block
-        // meant only an uninterrupted shout could ever open the gate.
         if (rms > openAt) speechMs += ms;
         else speechMs = Math.max(0, speechMs - ms * 0.6);
         if (speechMs >= (barge ? BARGE_MS : MIN_SPEECH_MS)) {
@@ -170,14 +145,12 @@ export function createGate(sampleRate: number, onEvent: (e: GateEvent) => void) 
       if (voiced) voicedMs += ms;
       const turnMs = (utteranceFrames / sampleRate) * 1000;
 
-      // A pause long enough to ask about. Sent once per pause; the utterance stays open.
       if (!pauseSent && silenceMs >= PAUSE_MS) {
         pauseSent = true;
         resumeMs = 0;
         const { blob, seconds } = encodeWav(utterance, utteranceFrames, sampleRate);
         onEvent({ type: "pause", blob, seconds });
       } else if (pauseSent) {
-        // Carrying on after a pause needs a clear signal, not a breath.
         resumeMs = rms > openAt ? resumeMs + ms : Math.max(0, resumeMs - ms);
         if (resumeMs >= RESUME_MS) {
           pauseSent = false;
@@ -203,7 +176,6 @@ export function createGate(sampleRate: number, onEvent: (e: GateEvent) => void) 
   };
 }
 
-/** Downsample to 16 kHz mono and wrap in a WAV header, so the server never decodes a container. */
 export function encodeWav(blocks: Float32Array[], frames: number, inRate: number) {
   const joined = new Float32Array(frames);
   let at = 0;
@@ -236,16 +208,9 @@ export function encodeWav(blocks: Float32Array[], frames: number, inRate: number
   return { blob: new Blob([head, pcm], { type: "audio/wav" }), seconds: n / OUT_RATE };
 }
 
-/**
- * Amplitude per ~46 ms, read straight from WAV bytes.
- *
- * The reply is played by a plain <audio> element and deliberately never routed through WebAudio: on
- * iOS that path obeys the hardware silent switch and outputs nothing from a suspended context, which
- * made replies silent on phones while transcription kept working. So the picture comes from the file.
- */
 export function envelopeOf(buf: ArrayBuffer): { env: number[]; seconds: number } | null {
   const dv = new DataView(buf);
-  if (dv.getUint32(0, false) !== 0x52494646) return null; // "RIFF"
+  if (dv.getUint32(0, false) !== 0x52494646) return null;
   let off = 12;
   let rate = 24_000;
   let channels = 1;
@@ -283,7 +248,6 @@ export function envelopeOf(buf: ArrayBuffer): { env: number[]; seconds: number }
   return { env, seconds: samples.length / channels / rate };
 }
 
-/** Amplitude per ~46 ms from any decoded clip (the replies arrive as MP3, so they are decoded first). */
 export function envelopeOfBuffer(b: AudioBuffer): number[] {
   const data = b.getChannelData(0);
   const step = Math.max(1, Math.round(b.sampleRate * 0.046));
@@ -304,15 +268,10 @@ function concat(a: ArrayBuffer, b: ArrayBuffer): ArrayBuffer {
   return out.buffer;
 }
 
-/**
- * One quiet low note: "still here, still working", without pretending to be speech. Words in a canned
- * filler mismatch the question and repeat across a conversation; a tone does neither.
- */
 export function thinkingTone(): { url: string; env: number[] } {
   return tone([{ f: 196, at: 0, len: 0.5 }], 0.55, 0.14);
 }
 
-/** A short rising two-note chime: "listening". Also how the room's echo is measured before the first reply. */
 export function chime(): { url: string; env: number[] } {
   return tone([{ f: 660, at: 0, len: 0.22 }, { f: 880, at: 0.16, len: 0.42 }], 0.62, 0.32);
 }
@@ -352,6 +311,5 @@ function tone(notes: { f: number; at: number; len: number }[], seconds: number, 
   return { url: URL.createObjectURL(new Blob([head, pcm], { type: "audio/wav" })), env: shape?.env ?? [] };
 }
 
-/** A moment of silence played inside a tap is what marks an element as user-permitted on iOS. */
 export const SILENT_WAV =
   "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=";

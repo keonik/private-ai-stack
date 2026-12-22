@@ -17,7 +17,7 @@ app = FastAPI(title="privextract", version="0.1.0")
 def _text(name: str, data: bytes) -> str:
     if name.lower().endswith(".pdf"):
         t = "\n".join((p.extract_text() or "") for p in PdfReader(io.BytesIO(data)).pages)
-        if len(t.strip()) < 50 and RECTO_URL:  # scanned → OCR
+        if len(t.strip()) < 50 and RECTO_URL:
             r = httpx.post(RECTO_URL, files={"file": (name, data)}, timeout=600); r.raise_for_status()
             t = "\n".join(p.get("text", "") for p in r.json().get("pages", []))
         return t

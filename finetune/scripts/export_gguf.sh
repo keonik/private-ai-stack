@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Fuse the adapter into the base (dequantized HF safetensors), export GGUF, write an Ollama Modelfile.
-# Tries MLX-LM's native GGUF export first; falls back to llama.cpp's converter for architectures MLX can't export.
-#   scripts/export_gguf.sh <base-model> [adapter-dir] [out-dir]
 set -euo pipefail
 BASE=${1:?base model}; ADAPTER=${2:-adapters}; OUT=${3:-fused}; GGUF=${GGUF_OUT:-fused.gguf}; TYPE=${GGUF_TYPE:-q8_0}
 echo "fuse (dequantized) -> $OUT/"

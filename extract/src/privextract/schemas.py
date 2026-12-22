@@ -37,7 +37,7 @@ class UtilityBill(BaseModel):
     billing_period_start: F[date] = F()
     billing_period_end: F[date] = F()
     usage_quantity: F[float] = F()
-    usage_unit: F[str] = F()          # kWh, therms, gallons
+    usage_unit: F[str] = F()
     amount_due: F[float] = F()
     due_date: F[date] = F()
 

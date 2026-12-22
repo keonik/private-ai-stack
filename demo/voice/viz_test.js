@@ -1,6 +1,3 @@
-// Render every phase against a recording canvas stub: catches NaN geometry, bars drawn off-canvas and
-// a state that silently draws nothing. The visualiser cannot be eyeballed from a terminal; this is how
-// it gets checked at all.
 const fs = require("fs");
 const src = fs.readFileSync(process.argv[2], "utf8");
 const js = src.match(/<script>([\s\S]*)<\/script>/)[1];
@@ -24,7 +21,7 @@ global.navigator = { mediaDevices: {} };
 global.localStorage = { getItem: () => null, setItem(){} };
 global.fetch = () => Promise.reject(new Error("no network in test"));
 let raf = 0;
-global.requestAnimationFrame = () => ++raf;   // draw once per call, no loop
+global.requestAnimationFrame = () => ++raf;
 const mod = new Function(js + "; return { drawViz, setState, pushLevel, wave, waveWho };")();
 
 for (const [cls, name] of [["", "asleep"], ["listen", "listening"], ["hear", "hearing"], ["work", "thinking"], ["speak", "speaking"]]){
