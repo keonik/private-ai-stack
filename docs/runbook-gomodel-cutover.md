@@ -50,7 +50,7 @@ What a rollback leaves behind:
 
 - Usage recorded while on GoModel stays in the `gomodel` database. LiteLLM's spend log has a gap for that period.
 - A key issued on GoModel during the soak does not exist in LiteLLM. Issue every new key in both until retirement (`scripts/new-key.sh` and `scripts/new-gomodel-key.sh`), or roll back before issuing any.
-- Budgets: GoModel does not carry LiteLLM's lifetime budgets (the `pi` key's $50). Local models cost nothing, so none is enforced.
+- Budgets: GoModel has no lifetime budget. The `pi` key's $50 is a $50 monthly budget on `/keys/pi` in `gomodel/config.yaml`, enforced with a 429 `budget_exceeded`. Local models cost almost nothing, so neither limit is reached in practice.
 
 ## Soak
 
