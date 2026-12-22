@@ -62,11 +62,31 @@ services:
       retries: 30
       start_period: 40s
 
+  gomodel-db:
+    image: pgvector/pgvector:pg16
+    profiles: ["gomodel"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        psql -h postgres -U ${POSTGRES_USER:-litellm} -d ${POSTGRES_DB:-litellm} -tAc
+        "SELECT 1 FROM pg_database WHERE datname='gomodel'" | grep -q 1
+        || psql -h postgres -U ${POSTGRES_USER:-litellm} -d ${POSTGRES_DB:-litellm} -c "CREATE DATABASE gomodel"
+
   gomodel:
     image: enterpilot/gomodel:0.2.14
     profiles: ["gomodel"]
     restart: unless-stopped
+    depends_on:
+      gomodel-db:
+        condition: service_completed_successfully
     environment:
+      GOMODEL_DATABASE_URL: postgres://${POSTGRES_USER:-litellm}:${POSTGRES_PASSWORD}@postgres:5432/gomodel
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?set LITELLM_MASTER_KEY in .env}
       OMLX_BASE_URL: ${OMLX_BASE_URL:-http://host.docker.internal:8000/v1}
       OMLX_API_KEY: ${OMLX_API_KEY:-unused}

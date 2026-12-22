@@ -24,6 +24,18 @@ Run against the live oMLX backend on a spare port, with `keonik/private-ai-stack
 - A per-key request limit of 3 a minute answered 429 with `Retry-After` and `X-Ratelimit-*` on the fourth request.
 - Two LiteLLM keys were live and two expired; the migrator imports the two live ones with their 600 and 120 requests a minute.
 
+## Parity evidence (2026-12-21)
+
+Measured on a throwaway GoModel with this repo's config on Postgres, against the live oMLX and the live LiteLLM, outside :55 to :10 with `stack/scripts/gateway-replay.py` (alternating requests, one at a time, real captcha images from the corpus):
+
+- Routes: LiteLLM's 18 `model_name`s equal GoModel's 18 virtual models. A trial route added later (a kiln route for the captcha step) has to be mirrored in `stack/gomodel/config.yaml` before cutover.
+- Tokens: the live `infer-gateway` and `pi` tokens, found by matching their SHA-256 to the LiteLLM rows, answered 200 on GoModel; an unknown token answered 401. The two expired keys stayed out. LiteLLM's lifetime budget on `pi` ($50) is not carried over.
+- Replay, GoModel against LiteLLM at p50: 24 captcha reads 269 ms against 307 ms with the same answer in 24 of 24 pairs and the same prompt tokens; chat 136 against 174; streaming time to first token 13 against 40 with a usage chunk and `[DONE]` on both; one tool call named the same; embeddings 768 dimensions both; speech 90044 bytes of wav on both; transcription the same text. GoModel's overhead is below LiteLLM's (about 30 to 40 ms less) on every route.
+- Response shape: GoModel's chat body is a superset of LiteLLM's (adds `provider` and extra `*_tokens_details` fields).
+- A denied route answers 400 on GoModel where LiteLLM answered 403.
+- Request logging in GoModel stores request bodies by default; the config turns `log_bodies` and `log_headers` off so captcha images are not kept.
+- Usage in Postgres: rows carry the key and, through `X-Gateway-Client` as a tagging header, the client behind the shared `infer-gateway` key. Backup and restore round-trip tested; see [the runbook](../docs/runbook-gomodel-cutover.md).
+
 ## Differences from LiteLLM
 
 - Metric names change (`gomodel_*`), and the `model` label is the target model, not the name the client sent. `local/chat`, `local/chat-small` and `local/chat-code` are one series.
