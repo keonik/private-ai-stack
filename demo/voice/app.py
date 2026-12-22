@@ -240,6 +240,20 @@ class Catalogue:
 CATALOGUE = Catalogue()
 
 
+LISTED_MODES = ("audio_speech", "audio_transcription", "embedding", "image_generation")
+
+
+def listed_mode(model: dict) -> str | None:
+    for mode in (model.get("metadata") or {}).get("modes") or []:
+        if mode in LISTED_MODES:
+            return mode
+    i = model["id"]
+    return ("audio_speech" if i in ENGINE_KNOWN else
+            "audio_transcription" if i in STT_PREFERENCE else
+            "embedding" if "embed" in i else
+            "image_generation" if "image" in i else None)
+
+
 async def refresh_catalogue() -> None:
     """Ask the endpoint what it serves. LiteLLM's /model/info carries the mode and the model behind each
     name; a plain OpenAI endpoint only lists ids, so fall back to classifying those with what is known."""
@@ -260,11 +274,8 @@ async def refresh_catalogue() -> None:
         pass
     try:
         r = await upstream("GET", "/models")
-        ids = [m["id"] for m in r.json().get("data", []) if m.get("id")]
-        served = {i: ("audio_speech" if i in ENGINE_KNOWN else
-                      "audio_transcription" if i in STT_PREFERENCE else
-                      "embedding" if "embed" in i else
-                      "image_generation" if "image" in i else None) for i in ids}
+        data = [m for m in r.json().get("data", []) if m.get("id")]
+        served = {m["id"]: listed_mode(m) for m in data}
         CATALOGUE.adopt(served, "/models")
     except Exception as e:  # noqa: BLE001 — keep whatever was discovered before
         CATALOGUE.source = f"last check failed: {e}"
