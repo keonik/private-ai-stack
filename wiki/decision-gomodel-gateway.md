@@ -60,6 +60,12 @@ Measured on a throwaway GoModel with this repo's config on Postgres, against the
 
   The p95 is noise from oMLX's own spread (direct p50 374 ms, p95 698 ms); the p50 gap is the measured overhead. Memory is the container figure from `docker stats`.
 
+## Cutover (2026-12-22)
+
+- 01:13 the public gateway's upstream moved from LiteLLM to GoModel; LiteLLM stayed up as the hot standby. Checked at once through the gateway: models, chat on `local/chat` and the qwen name, embeddings, speech, transcription, a stream with usage and `[DONE]`, a real captcha read, an unknown token (401), `/admin` (403).
+- GoModel answers `/metrics` without a token, so the gateway's blocked-path list gained `/metrics*` (403).
+- `scripts/gateway-watchdog.py` was armed at 01:14. Rollback tested on purpose at 01:15: a dead probe URL, two failed checks, rollback command, gateway back on LiteLLM in under a second of downtime, then cut over again and re-armed at 01:16.
+
 ## Rollout
 
 Additive: the `gomodel` compose profile, the `pas-gateway` dashboard, the `gomodel` scrape job and three alert rules. LiteLLM stays the live gateway. Cutover and LiteLLM's retirement are separate changes recorded here when they happen.
