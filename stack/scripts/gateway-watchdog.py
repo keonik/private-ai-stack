@@ -62,7 +62,7 @@ def percentile(values, q):
 
 def read_log(log, since):
     rows = []
-    files = sorted(glob.glob(log + "-*.log.gz"))[-6:] + [log]
+    files = sorted(glob.glob(os.path.splitext(log)[0] + "-*.log.gz"))[-6:] + [log]
     for path in files:
         if not os.path.exists(path):
             continue
