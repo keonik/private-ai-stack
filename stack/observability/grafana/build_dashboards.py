@@ -8,6 +8,7 @@ from pathlib import Path
 OUT = Path(__file__).parent / "dashboards/stack"
 OUT.mkdir(parents=True, exist_ok=True)
 PROM, LOKI, SPEND = {"type": "prometheus", "uid": "prom"}, {"type": "loki", "uid": "loki"}, {"type": "grafana-postgresql-datasource", "uid": "spend"}
+GUSAGE = {"type": "grafana-postgresql-datasource", "uid": "gomodel-usage"}
 _id = 0
 
 
@@ -70,10 +71,10 @@ def logs(title, expr, pos):
             "targets": [{"refId": "A", "datasource": LOKI, "expr": expr}]}
 
 
-def table_sql(title, sql, pos, desc=None):
-    p = {"id": nid(), "type": "table", "title": title, "datasource": SPEND, "gridPos": grid(*pos),
+def table_sql(title, sql, pos, desc=None, ds=SPEND):
+    p = {"id": nid(), "type": "table", "title": title, "datasource": ds, "gridPos": grid(*pos),
          "options": {"cellHeight": "sm", "showHeader": True}, "fieldConfig": {"defaults": {}, "overrides": []},
-         "targets": [{"refId": "A", "datasource": SPEND, "rawSql": sql, "format": "table"}]}
+         "targets": [{"refId": "A", "datasource": ds, "rawSql": sql, "format": "table"}]}
     if desc:
         p["description"] = desc
     return p
@@ -251,6 +252,11 @@ G.append(row("Who used what", _y[0])); _y[0] += 1
 G.append(ts("Requests per hour, by key", ['sum by (auth_key) (increase(gomodel_caller_requests_total[1h]))'], at(12, 8, 0), "short", legend="{{auth_key}}", stack=True,
             desc="Needs metrics.caller_dimensions.auth_key in gomodel/config.yaml. The key's name, never its secret."))
 G.append(ts("Tokens per hour, by key", ['sum by (auth_key, token_type) (increase(gomodel_tokens_total[1h]))'], at(12, 8, 12), "short", legend="{{auth_key}} {{token_type}}", stack=True))
+_y[0] += 8
+G.append(row("History and usage (GoModel usage table in Postgres)", _y[0])); _y[0] += 1
+G.append(ts("Requests per hour, by model", [{"rawSql": 'SELECT $__timeGroupAlias("timestamp", 1h), model AS metric, count(*) AS value FROM usage WHERE $__timeFilter("timestamp") GROUP BY 1, 2 ORDER BY 1', "format": "time_series"}], at(12, 8, 0), "short", ds=GUSAGE, stack=True))
+G.append(ts("Tokens per day, by key", [{"rawSql": 'SELECT $__timeGroupAlias(u."timestamp", 1d), coalesce(k.name, u.user_path, \'unknown\') AS metric, sum(u.total_tokens) AS value FROM usage u LEFT JOIN auth_keys k ON k.id::text = u.auth_key_id WHERE $__timeFilter(u."timestamp") GROUP BY 1, 2 ORDER BY 1', "format": "time_series"}], at(12, 8, 12), "short", ds=GUSAGE, stack=True)); _y[0] += 8
+G.append(table_sql("Who used what (selected range)", 'SELECT coalesce(k.name, u.user_path, \'unknown\') AS key, coalesce(u.labels->>0, \'\') AS client, u.model, count(*) AS requests, sum(u.total_tokens) AS tokens, round(sum(coalesce(u.total_cost, 0))::numeric, 4) AS cost FROM usage u LEFT JOIN auth_keys k ON k.id::text = u.auth_key_id WHERE $__timeFilter(u."timestamp") GROUP BY 1, 2, 3 ORDER BY tokens DESC LIMIT 25', at(24, 8, 0), ds=GUSAGE))
 G.sort(key=lambda d: (d["gridPos"]["y"], d["gridPos"]["x"]))
 (OUT / "gateway.json").write_text(json.dumps(dashboard("pas-gateway", "Private AI stack — gateway", G, ["private-ai-stack"]), indent=1))
 

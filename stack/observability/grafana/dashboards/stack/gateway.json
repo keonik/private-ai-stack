@@ -830,6 +830,155 @@
      "legendFormat": "{{auth_key}} {{token_type}}"
     }
    ]
+  },
+  {
+   "id": 217,
+   "type": "row",
+   "title": "History and usage (GoModel usage table in Postgres)",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 28,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 218,
+   "type": "timeseries",
+   "title": "Requests per hour, by model",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "gomodel-usage"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 29,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 40,
+      "stacking": {
+       "mode": "normal"
+      },
+      "showPoints": "never"
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "gomodel-usage"
+     },
+     "rawSql": "SELECT $__timeGroupAlias(\"timestamp\", 1h), model AS metric, count(*) AS value FROM usage WHERE $__timeFilter(\"timestamp\") GROUP BY 1, 2 ORDER BY 1",
+     "format": "time_series"
+    }
+   ]
+  },
+  {
+   "id": 219,
+   "type": "timeseries",
+   "title": "Tokens per day, by key",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "gomodel-usage"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 29,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 40,
+      "stacking": {
+       "mode": "normal"
+      },
+      "showPoints": "never"
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "gomodel-usage"
+     },
+     "rawSql": "SELECT $__timeGroupAlias(u.\"timestamp\", 1d), coalesce(k.name, u.user_path, 'unknown') AS metric, sum(u.total_tokens) AS value FROM usage u LEFT JOIN auth_keys k ON k.id::text = u.auth_key_id WHERE $__timeFilter(u.\"timestamp\") GROUP BY 1, 2 ORDER BY 1",
+     "format": "time_series"
+    }
+   ]
+  },
+  {
+   "id": 220,
+   "type": "table",
+   "title": "Who used what (selected range)",
+   "datasource": {
+    "type": "grafana-postgresql-datasource",
+    "uid": "gomodel-usage"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 37,
+    "w": 24,
+    "h": 8
+   },
+   "options": {
+    "cellHeight": "sm",
+    "showHeader": true
+   },
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "grafana-postgresql-datasource",
+      "uid": "gomodel-usage"
+     },
+     "rawSql": "SELECT coalesce(k.name, u.user_path, 'unknown') AS key, coalesce(u.labels->>0, '') AS client, u.model, count(*) AS requests, sum(u.total_tokens) AS tokens, round(sum(coalesce(u.total_cost, 0))::numeric, 4) AS cost FROM usage u LEFT JOIN auth_keys k ON k.id::text = u.auth_key_id WHERE $__timeFilter(u.\"timestamp\") GROUP BY 1, 2, 3 ORDER BY tokens DESC LIMIT 25",
+     "format": "table"
+    }
+   ]
   }
  ],
  "templating": {
