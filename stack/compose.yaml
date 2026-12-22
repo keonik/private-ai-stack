@@ -44,6 +44,9 @@ services:
       # The Qwen chat/vision names can be served by a different engine than the rest of oMLX
       # (mlx-serve on this host since 2026-09-19). Unset, they follow OMLX_BASE_URL.
       QWEN_BASE_URL: ${QWEN_BASE_URL:-${OMLX_BASE_URL:-http://host.docker.internal:8000/v1}}
+      # Optional second MLX server for the local/chat-alt trial route; unset, the route fails fast and falls back to local/chat.
+      ALT_BASE_URL: ${ALT_BASE_URL:-http://host.docker.internal:8110/v1}
+      ALT_API_KEY: ${ALT_API_KEY:-unused}
       UI_USERNAME: ${LITELLM_UI_USERNAME:-admin}
       UI_PASSWORD: ${LITELLM_UI_PASSWORD:-${LITELLM_MASTER_KEY}}
     volumes:
