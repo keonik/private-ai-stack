@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# At login: make sure the Docker engine is running, then bring the stack up.
-#
-# The 5-minute keepalive deliberately does nothing when Docker is down, because stopping Docker mid-session
-# is an operator decision. A reboot is not, so this runs once at login. It starts colima only if the
-# engine is unreachable, and never fights a deliberate `colima stop` later in the day.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 say() { echo "$(date -u +%FT%TZ) docker-boot: $*"; }

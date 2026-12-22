@@ -94,7 +94,7 @@ def main() -> None:
             hits = get(f"{RAG}/search?q={urllib.parse.quote(r['question'])}&k={a.k}&mode={m}{extra}", {"X-User-Role": "admin"})["hits"]
             lat.append((time.time() - t0) * 1000)
             srcs = []
-            for h in hits:  # rank by document, not chunk
+            for h in hits:
                 if h["source"] not in srcs:
                     srcs.append(h["source"])
             rank = srcs.index(r["source"]) + 1 if r["source"] in srcs else None

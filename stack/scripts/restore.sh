@@ -1,13 +1,9 @@
 #!/usr/bin/env bash
-# Restore from a backup tarball made by backup.sh. Stops the app services, replaces the database,
-# the Open WebUI volume, and the RAG data, then restarts. Services are restarted even if a step fails.
-#   ./scripts/restore.sh backups/20260902T030000Z.tar.gz
 set -euo pipefail
 cd "$(dirname "$0")/.."
 FILE=${1:?backup tarball}
 set -a; . ./.env; set +a
 PGU=${POSTGRES_USER:-litellm}; PGD=${POSTGRES_DB:-litellm}
-# tmp dir under the project so Docker Desktop can bind-mount it (macOS /var/folders is not shared)
 TMP=$(mktemp -d "$PWD/backups/.restore.XXXXXX"); trap 'docker compose start litellm rag-ingest open-webui >/dev/null 2>&1 || true; rm -rf "$TMP"' EXIT
 tar xzf "$FILE" -C "$TMP"; SRC=$(find "$TMP" -mindepth 1 -maxdepth 1 -type d | head -1)
 [ -f "$SRC/postgres.sql.gz" ] || { echo "not a backup tarball: $FILE" >&2; exit 1; }

@@ -4,12 +4,6 @@ import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
-// A whole conversation in a real browser, against the real models: Chromium's fake microphone plays a
-// recorded voice into the page, so the speech gate, the streamed reply, the playback queue and talking over
-// the reply all run exactly as they do for a person. There is no room echo here, so this proves the logic
-// of interrupting, not how it behaves on a laptop speaker.
-//
-//   APP_URL=http://localhost:8085 APP_PASS=<a tester pass> npx playwright test conversation
 const APP = process.env.APP_URL ?? "http://localhost:8085";
 const PASS = process.env.APP_PASS ?? "";
 
@@ -80,16 +74,11 @@ test("the slowest realistic engine fills the wait instead of leaving silence", a
   const { browser, page } = await open("turn", { reply: "eager", barge: "smart", fillers: "words", endOfTurn: 700, turn: "smart", transcript: "spoken" }, "qwen3-tts-1.7b");
   try {
     await page.getByRole("button", { name: /start conversation/i }).click();
-    // The point is that the wait is covered, not how long the answer itself takes: this engine's speed
-    // depends on what else the Mac has resident (measured 1 s a sentence on a quiet machine, 4-6 s with a
-    // 35B also loaded), so only the filler is held to a deadline.
     await expect(rows(page).first().locator("td").nth(5)).toHaveText(/\d/, { timeout: 30_000 });
     const cells = await rows(page).first().locator("td").allTextContents();
     console.log("qwen3-tts row:", cells.join(" | "));
     expect(cells[1]).toContain("qwen3");
-    expect(Number(cells[5])).toBeLessThan(2.5);                       // filler heard
-    // The answer starts, eventually: how long a whole reply takes on this engine depends on what else the
-    // machine has resident, so that is not a deadline this test should own.
+    expect(Number(cells[5])).toBeLessThan(2.5);
     await expect(rows(page).first().locator("td").nth(6)).toHaveText(/\d/, { timeout: 120_000 });
   } finally {
     await browser.close();
@@ -106,7 +95,6 @@ test("Smart Turn: stopping mid-thought and carrying on is answered as one questi
     console.log("reopen rows:", all);
     const you = await page.locator("article:has(.items-end), article.items-end").allTextContents();
     console.log("you said:", you);
-    // One answered turn, and it contains both halves of the sentence.
     expect(you).toHaveLength(1);
     expect(you[0]).toMatch(/wondering/i);
     expect(you[0]).toMatch(/mountain/i);

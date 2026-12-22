@@ -23,8 +23,6 @@ def rerank(q: str, hits: list[dict]) -> list[dict]:
         for h in hits:
             r = c.post(f"{settings.base_url}/chat/completions",
                        headers={"Authorization": f"Bearer {settings.api_key}"},
-                       # Disable reasoning on every route: `think` is what Ollama honors, `chat_template_kwargs` is what
-                       # OpenAI-compatible MLX/vLLM servers honor. Each backend ignores the other's flag.
                        json={"model": settings.chat_model, "temperature": 0, "max_tokens": 16, "think": False,
                              "chat_template_kwargs": {"enable_thinking": False},
                              "messages": [{"role": "user", "content": _PROMPT.format(q=q, p=h["text"][:1500])}]})

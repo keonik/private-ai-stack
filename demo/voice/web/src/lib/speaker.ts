@@ -1,11 +1,5 @@
 import { envelopeOfBuffer } from "./audio";
 
-// Plays reply sentences and fillers one after another on a single <audio> element, and stops dead when
-// you talk over it.
-//
-// One element, reused, is deliberate: iOS only lets an element play without a tap once a tap has played it,
-// and the reply must not be routed through WebAudio (see envelopeOf in audio.ts). The shape of each clip is
-// decoded separately so the ring can draw it and the speech gate can predict its echo.
 
 export type Clip = {
   kind: "reply" | "filler" | "chime";
@@ -13,20 +7,13 @@ export type Clip = {
   env: number[] | null;
   text: string;
   i?: number;
-  /** Where the voice starts and stops inside the file, in seconds (see speechBounds). */
   start?: number;
   end?: number;
-  /** When the first word is heard, in seconds into the file. */
   voiceAt?: number;
 };
 
 const STEP = 0.046;
 
-/**
- * Where the voice actually is in a clip. Kokoro pads every clip with ~0.4 s of silence before the first word
- * and 0.5-0.7 s after the last; played as-is that put 0.4 s of nothing in front of every reply, made a
- * one-word filler last 1.3-1.7 s, and doubled the gap between sentences. Keep ~50 ms before and ~140 ms after.
- */
 export function speechBounds(env: number[] | null): { start: number; end: number; voiceAt: number } | undefined {
   if (!env?.length) return undefined;
   const peak = Math.max(...env);
@@ -62,7 +49,6 @@ export function createSpeaker(el: HTMLAudioElement) {
     el.src = clip.url;
     el.volume = ducked ? DUCK_VOLUME : 1;
     window.clearInterval(endWatch);
-    // Stop at the end of the voice rather than the end of the file. `ended` is still the fallback.
     if (clip.end) {
       endWatch = window.setInterval(() => {
         if (gen !== generation) return window.clearInterval(endWatch);
@@ -82,7 +68,6 @@ export function createSpeaker(el: HTMLAudioElement) {
       onError("A piece of the reply could not be played on this device.");
       next();
     };
-    // Skip the silence in front of the voice. A seek before the metadata is known would be ignored.
     if (clip.start) {
       if (el.readyState >= 1) el.currentTime = clip.start;
       else el.addEventListener("loadedmetadata", () => gen === generation && (el.currentTime = clip.start!), { once: true });
@@ -102,7 +87,6 @@ export function createSpeaker(el: HTMLAudioElement) {
       queue.push(clip);
       if (!current) next();
     },
-    /** Cut everything, now. Returns what had started playing so the transcript can say where it stopped. */
     stop() {
       generation++;
       queue.length = 0;
@@ -114,10 +98,6 @@ export function createSpeaker(el: HTMLAudioElement) {
       el.pause();
       return was;
     },
-    /**
-     * Turn the reply down while we find out whether you meant to interrupt. iOS ignores `volume` on media
-     * elements (it always reads back 1), so there the reply pauses instead and picks up where it left off.
-     */
     duck(on: boolean) {
       if (on === ducked) return;
       ducked = on;
@@ -145,12 +125,10 @@ export function createSpeaker(el: HTMLAudioElement) {
     get playingKind() {
       return current?.kind ?? null;
     },
-    /** Loudness of what is playing, ~now, 0..1. */
     level(ahead = 0) {
       if (!current?.env) return current ? 0.08 : 0;
       return current.env[Math.floor((el.currentTime + ahead) / 0.046)] ?? 0;
     },
-    /** Loudest point in a short window around now — what could still be echoing in the room. */
     recentPeak(backSeconds = 0.3) {
       if (!current?.env) return current ? 0.15 : 0;
       const hi = Math.floor((el.currentTime + 0.05) / 0.046);
@@ -167,7 +145,6 @@ export function createSpeaker(el: HTMLAudioElement) {
   };
 }
 
-/** Decode a clip's bytes just to measure its shape. Nothing is played through WebAudio. */
 export async function shapeOf(ctx: AudioContext | null, bytes: ArrayBuffer): Promise<number[] | null> {
   if (!ctx) return null;
   try {

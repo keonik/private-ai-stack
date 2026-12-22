@@ -9,7 +9,7 @@ class Settings:
     api_key: str = os.environ.get("LITELLM_API_KEY", "")
     embed_model: str = os.environ.get("EMBED_MODEL", "local/embed")
     chat_model: str = os.environ.get("CHAT_MODEL", "local/chat")
-    rerank_model: str = os.environ.get("RERANK_MODEL", "")   # empty = LLM pointwise rerank via chat_model
+    rerank_model: str = os.environ.get("RERANK_MODEL", "")
     index_dir: Path = Path(os.environ.get("INDEX_DIR", "./index"))
     chunk_tokens: int = int(os.environ.get("CHUNK_TOKENS", "400"))
     chunk_overlap: int = int(os.environ.get("CHUNK_OVERLAP", "60"))

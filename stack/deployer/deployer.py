@@ -78,12 +78,12 @@ class App:
         self.branch = c.get("branch", "main")
         self.context = c.get("context", ".").strip("/") or "."
         self.dockerfile = c.get("dockerfile", "Dockerfile")
-        self.port = int(c["port"])                    # inside the container
-        self.publish = int(c["publish"])              # on 127.0.0.1 — a tunnel or proxy points here
+        self.port = int(c["port"])
+        self.publish = int(c["publish"])
         self.health = c.get("health", "/")
         self.health_timeout = int(c.get("health_timeout", 90))
         self.env_file = Path(os.path.expanduser(c["env_file"])) if c.get("env_file") else None
-        self.watch = [w.strip("/") for w in c.get("watch", [])]  # only these paths trigger a rebuild
+        self.watch = [w.strip("/") for w in c.get("watch", [])]
         self.docker_args = list(c.get("docker_args", []))
         self.enabled = c.get("enabled", True)
         self.dir = DATA / self.name
@@ -105,13 +105,11 @@ class App:
         s.update(changes, updated_at=time.strftime("%Y-%m-%dT%H:%M:%S%z"))
         self.state_file.write_text(json.dumps(s, indent=1))
 
-    # ---- git ---------------------------------------------------------------------------------------------
     def remote_head(self, ref: str | None = None) -> str:
         ref = ref or self.branch
         if len(ref) >= 7 and all(ch in "0123456789abcdef" for ch in ref.lower()):
             self.fetch()
             return run(["git", "-C", str(self.mirror), "rev-parse", ref]).stdout.strip()
-        # One blip on a home connection should not look like a failed deploy check, so it is tried twice.
         for attempt in (1, 2):
             try:
                 out = run(["git", "ls-remote", self.repo, ref], timeout=120).stdout.split()
@@ -151,12 +149,10 @@ class App:
             raise RuntimeError(f"git archive {sha[:12]} {self.context} failed")
         return out / self.context
 
-    # ---- docker ------------------------------------------------------------------------------------------
     def start(self, name: str, image: str, publish: int, restart: bool) -> None:
         run(["docker", "rm", "-f", name], check=False)
         cmd = ["docker", "run", "-d", "--name", name, "-p", f"127.0.0.1:{publish}:{self.port}",
                "--add-host", "host.docker.internal:host-gateway",
-               # the same label compose sets, so Alloy ships these logs to Loki labelled by app
                "--label", f"com.docker.compose.service={self.name}", "--label", f"dev.private-ai-stack.deployer={self.name}"]
         if restart:
             cmd += ["--restart", "unless-stopped"]
@@ -180,7 +176,6 @@ class App:
         r = run(["docker", "logs", "--tail", str(n), name], check=False)
         return (r.stdout + r.stderr).strip()[-2000:]
 
-    # ---- the deploy ----------------------------------------------------------------------------------------
     def deploy(self, sha: str, reason: str) -> bool:
         short = sha[:12]
         LOGS.mkdir(parents=True, exist_ok=True)
@@ -198,7 +193,6 @@ class App:
                 raise RuntimeError(f"build failed (log: {build_log})\n{tail}")
             built = time.time() - t0
 
-            # Beside the live one first: a broken image never touches what is serving.
             candidate = f"{self.container}-candidate"
             spare = free_port()
             self.start(candidate, self.image(sha), spare, restart=False)
@@ -244,12 +238,9 @@ class App:
             return
         st = self.state()
         if st.get("image") and not container_running(self.container):
-            # Deployed but gone (the Docker VM was reset, someone removed it): put the live image back.
             log(f"{self.name}: container missing, restarting {st['image']}")
             self.start(self.container, st["image"], self.publish, restart=True)
         head = self.remote_head()
-        # `failed` pins a commit that failed or was rolled back, so it is not retried every minute; the next
-        # push moves the head past it.
         if head == st.get("deployed") or head == st.get("failed"):
             return
         self.fetch()

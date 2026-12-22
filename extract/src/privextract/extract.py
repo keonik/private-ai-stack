@@ -9,9 +9,6 @@ BASE = os.environ.get("LITELLM_BASE_URL", "http://localhost:4000/v1")
 KEY = os.environ.get("LITELLM_API_KEY", "")
 MODEL = os.environ.get("CHAT_MODEL", "local/chat")
 REVIEW_THRESHOLD = float(os.environ.get("REVIEW_THRESHOLD", "0.8"))
-# Reasoning ("thinking") off by default: schema-constrained extraction does not benefit and it is 5-10x slower.
-# Set EXTRACT_THINK=1 to let the model reason first (useful on messy scans). Both flags are sent because
-# Ollama honors `think` and OpenAI-compatible MLX/vLLM servers honor `chat_template_kwargs`.
 THINK = os.environ.get("EXTRACT_THINK", "0").lower() in ("1", "true", "yes")
 
 _SYS = ("You extract fields from documents into JSON matching the given schema. For every field give value, "
@@ -22,8 +19,6 @@ _SYS = ("You extract fields from documents into JSON matching the given schema. 
 def extract(doc_text: str, kind: str) -> BaseModel:
     schema_cls = SCHEMAS[kind]
     schema = schema_cls.model_json_schema()
-    # Make every key of the F wrapper required. With `value` optional in the schema, constrained decoders let
-    # small models emit {"confidence":..,"evidence":..} and silently drop the value.
     for d in schema.get("$defs", {}).values():
         if isinstance(d, dict) and "properties" in d:
             d["required"] = list(d["properties"])

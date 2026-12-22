@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# End-to-end smoke test: every service healthy, a doc ingested, retrieval returns it with a page cite,
-# an answer comes back through LiteLLM, and the audit log recorded it. Exit non-zero on any failure.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 set -a; . ./.env; set +a

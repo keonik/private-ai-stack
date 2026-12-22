@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Issue a LiteLLM virtual key for one user or app, with a budget and rate limit.
-#   ./scripts/new-key.sh alice 20 60      # alias, max_budget USD, rpm
 set -euo pipefail
 cd "$(dirname "$0")/.."
 set -a; . ./.env; set +a

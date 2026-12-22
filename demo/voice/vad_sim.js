@@ -1,9 +1,4 @@
-// Offline replay of the browser's speech gate against synthetic block sequences: `node vad_sim.js`.
-// Keep the constants in step with static/index.html. Written because the gate cannot be tested
-// from a terminal, and the first version of it only opened for continuous loud speech.
-// Floor = a low percentile of the recent past, which is what the room sounds like when nobody talks.
-// Converges in about a second and is not dragged upward by speech, unlike an exponential average.
-const MS = 46, MIN_SPEECH = 200, SILENCE = 700, WIN = 40;   // ~1.8 s of history
+const MS = 46, MIN_SPEECH = 200, SILENCE = 700, WIN = 40;
 const SENS = { high:{start:1.9,keep:1.35,abs:0.0006}, normal:{start:2.6,keep:1.7,abs:0.0010},
                low:{start:4.0,keep:2.4,abs:0.0020} };
 
@@ -30,7 +25,7 @@ function run(levels, sensName){
 }
 const quiet = n => Array(n).fill(0.003);
 const talk  = (n, lvl) => Array.from({length:n}, (_,i) => i%5===4 ? 0.003 : lvl);
-const noisy = n => Array.from({length:n}, () => 0.012 + Math.random()*0.004);   // fan / open office
+const noisy = n => Array.from({length:n}, () => 0.012 + Math.random()*0.004);
 const seq = (...xs) => [].concat(...xs);
 
 const cases = [
