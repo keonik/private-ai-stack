@@ -25,6 +25,16 @@ model_list:
       model: openai/qwen3.6-35b-a3b
       api_base: os.environ/QWEN_BASE_URL
       api_key: os.environ/OMLX_API_KEY
+  # Trial route for a second MLX server (ALT_BASE_URL, loopback on the host). Nothing uses it by default: a client opts in by
+  # asking for this name. It fails fast (no retries, short timeout) and falls back to local/chat (see router_settings), so a
+  # trial server that is down or slow costs the caller one short wait, not an error. Remove the route to end the trial.
+  - model_name: local/chat-alt
+    litellm_params:
+      model: openai/qwen3.6-35b-a3b
+      api_base: os.environ/ALT_BASE_URL
+      api_key: os.environ/ALT_API_KEY
+      timeout: 12
+      num_retries: 0
   - model_name: local/embed
     litellm_params:
       model: openai/embeddinggemma-300m
@@ -118,6 +128,8 @@ router_settings:
   routing_strategy: simple-shuffle
   num_retries: 2
   timeout: 300
+  fallbacks:
+    - local/chat-alt: [local/chat]
 
 litellm_settings:
   drop_params: true
