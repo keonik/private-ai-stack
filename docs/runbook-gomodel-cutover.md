@@ -34,8 +34,9 @@ All must hold. Each has a command that proves it.
    }
    ```
    The auth snippet injects the `infer-gateway` virtual key. GoModel holds that key by hash, so the same snippet works. `X-Gateway-Client` is recorded as a label on every usage row, so `Who used what` splits by real client, which LiteLLM never did.
-3. Point the proxy's upstream at the new snippet and reload the proxy. If the proxy reads its upstream from a symlink, that is one `ln -sf` and one reload.
-4. Check within one minute:
+3. GoModel serves `/metrics` and `/health` without a token, so the proxy's blocked-path list must include `/metrics*` (its `/admin*` entry already covers GoModel's admin API and dashboard). Check `curl -i :11435/metrics` answers 403 with a client token.
+4. Point the proxy's upstream at the new snippet and reload the proxy. If the proxy reads its upstream from a symlink, that is one `ln -sf` and one reload.
+5. Check within one minute:
    ```sh
    curl -s -o /dev/null -w '%{http_code}\n' localhost:11435/v1/models -H "Authorization: Bearer $CLIENT_TOKEN"
    docker compose logs --since 2m gomodel | grep -c '"status":200'
