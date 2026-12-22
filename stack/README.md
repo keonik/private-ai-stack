@@ -71,6 +71,11 @@ them and set `OLLAMA_BASE_URL`. Switching the whole stack from one to the other 
 of one file plus `docker compose up -d litellm`; Open WebUI, rag-ingest and the
 extraction service never changed. That is the point of the router.
 
+`local/chat-alt` is an opt-in trial route to a second MLX server on the host (`ALT_BASE_URL`, `ALT_API_KEY` in
+`stack/.env`). It has a 12 s timeout, no retries and falls back to `local/chat`, so a client that asks for it
+gets the main route's answer when the trial server is down. Ending the trial is deleting the route and the
+`fallbacks` line, or pointing the client back at `local/chat`.
+
 Measured through LiteLLM on an M4 Max, thinking off, 200 generated tokens:
 
 | friendly name | backend · model | tok/s |
