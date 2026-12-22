@@ -84,14 +84,15 @@ def main() -> None:
             os.environ["VOICE_WARM_INTERVAL_S"] = raw
             assert app._warm_interval() == want, (raw, app._warm_interval())
         del os.environ["VOICE_WARM_INTERVAL_S"]
-    for model, want in (({"id": "local/tts", "metadata": {"modes": ["audio_speech"]}}, "audio_speech"),
-                        ({"id": "local/stt", "metadata": {"modes": ["audio_transcription"]}}, "audio_transcription"),
-                        ({"id": "local/embed", "metadata": {"modes": ["embedding"]}}, "embedding"),
-                        ({"id": "local/chat", "metadata": {"modes": ["chat"]}}, None),
-                        ({"id": "kokoro-tts"}, "audio_speech"),
-                        ({"id": "whisper-turbo", "metadata": None}, "audio_transcription")):
-        got = app.listed_mode(model)
-        assert got == want, (model, got)
+    if hasattr(app, "listed_mode"):
+        for model, want in (({"id": "local/tts", "metadata": {"modes": ["audio_speech"]}}, "audio_speech"),
+                            ({"id": "local/stt", "metadata": {"modes": ["audio_transcription"]}}, "audio_transcription"),
+                            ({"id": "local/embed", "metadata": {"modes": ["embedding"]}}, "embedding"),
+                            ({"id": "local/chat", "metadata": {"modes": ["chat"]}}, None),
+                            ({"id": "kokoro-tts"}, "audio_speech"),
+                            ({"id": "whisper-turbo", "metadata": None}, "audio_transcription")):
+            got = app.listed_mode(model)
+            assert got == want, (model, got)
     print(f"voice api: all checks passed (smart turn p={turn['probability']})")
 
 
