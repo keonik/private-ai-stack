@@ -59,7 +59,7 @@ What a rollback leaves behind:
 
 - the gateway's health probe fails twice in a row while the same probe through LiteLLM succeeds (when both fail, the engine is the problem and a rollback would not help);
 - more than 1% of the requests in the last five minutes answered 5xx (at least 20 requests);
-- the chat p95 over the last two minutes (at least 10 requests) is over twice the p95 of the previous 24 hours at three checks in a row, and a one-token chat through LiteLLM is not itself slow (an engine stall, a model reload or a test saturating oMLX slows both paths, and a rollback would not help);
+- the chat p95 over the last two minutes (at least 10 requests) is over twice the p95 of the previous 24 hours at three checks in a row, and more than 1.5 times the median of the same p95 measured ten or more minutes earlier (a new heavy chat workload with no history is not judged, since the gateway is not what made it slow), and a one-token chat through LiteLLM is not itself slow (an engine stall, a model reload or a test saturating oMLX slows both paths, and a rollback would not help);
 - the captcha client's error rate (status 400 and up) in the last five minutes is over twice its previous 24 hours, and at least three points above (at least 30 requests).
 
 It reads the proxy's access log, so it needs no extra metric. Every check and every rollback is one JSON line in its state directory's `watchdog.log`. Configure it from an env file in the gitignored overlay (gateway URL, the file holding a probe token, the standby URL and token file, the access log, the state directory and `WD_ROLLBACK_CMD`, the one-step rollback above); see the top of the script for the variables.
