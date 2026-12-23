@@ -168,7 +168,11 @@ def check(env, state, logfile):
         record["chat_p95_limit"] = round(limit, 3)
         record["fresh_chat_n"] = f["chat_n"]
         record["fresh_chat_p95"] = round(f["chat_p95"], 3)
-        slow = f["chat_p95"] > limit
+        history = [v for t, v in state["chat_history"] if t <= now - int(env["history_age"])]
+        reference = sorted(history)[len(history) // 2] if len(history) >= int(env["history_min"]) else None
+        record["history_p95"] = round(reference, 3) if reference else None
+        slow = f["chat_p95"] > limit and reference is not None and f["chat_p95"] > reference * float(env["history_factor"])
+        state["chat_history"] = [(t, v) for t, v in state["chat_history"] if t > now - 1800] + [(now, f["chat_p95"])]
         engine_slow = chat_secs > max(2.0, 4 * state["chat_median"])
         record["latency_over_limit"] = slow
         record["engine_slow"] = engine_slow
@@ -177,6 +181,7 @@ def check(env, state, logfile):
             reasons.append(f"chat p95 {f['chat_p95']:.2f}s above {limit:.2f}s in the last {env['latency_window']}s, {state['slow_checks']} checks in a row")
     else:
         state["slow_checks"] = 0
+        state["chat_history"] = [(t, v) for t, v in state["chat_history"] if t > now - 1800]
 
     if s["captcha_n"] >= int(env["min_captcha"]):
         rate = s["captcha_errors"] / s["captcha_n"]
@@ -219,6 +224,9 @@ def main():
         "latency_window": os.environ.get("WD_LATENCY_WINDOW_SECONDS", "120"),
         "min_latency_requests": os.environ.get("WD_MIN_LATENCY_REQUESTS", "10"),
         "slow_checks": os.environ.get("WD_SLOW_CHECKS", "3"),
+        "history_age": os.environ.get("WD_HISTORY_AGE_SECONDS", "600"),
+        "history_min": os.environ.get("WD_HISTORY_MIN_CHECKS", "5"),
+        "history_factor": os.environ.get("WD_HISTORY_FACTOR", "1.5"),
         "min_captcha": os.environ.get("WD_MIN_CAPTCHA", "30"),
         "max_5xx": os.environ.get("WD_MAX_5XX", "0.01"),
         "latency_factor": os.environ.get("WD_LATENCY_FACTOR", "2"),
@@ -240,7 +248,7 @@ def main():
         log_line(logfile, {"event": "disarmed"})
         return
 
-    state = {"health_fails": 0, "slow_checks": 0, "chat_samples": [], "chat_median": 0.3, "baseline": {}, "armed_at": 0.0}
+    state = {"health_fails": 0, "slow_checks": 0, "chat_history": [], "chat_samples": [], "chat_median": 0.3, "baseline": {}, "armed_at": 0.0}
     while True:
         started = time.time()
         if armed.exists():
