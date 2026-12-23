@@ -102,14 +102,17 @@ async def _embed(texts: list[str]) -> list[list[float]]:
 
 
 async def _embed_raw(texts: list[str]) -> list[list[float]]:
+    vectors = []
     async with httpx.AsyncClient(timeout=120) as c:
-        r = await c.post(
-            f"{LITELLM_BASE_URL}/embeddings",
-            headers={"Authorization": f"Bearer {LITELLM_API_KEY}"},
-            json={"model": EMBED_MODEL, "input": texts},
-        )
-        r.raise_for_status()
-        return [d["embedding"] for d in r.json()["data"]]
+        for text in texts:
+            r = await c.post(
+                f"{LITELLM_BASE_URL}/embeddings",
+                headers={"Authorization": f"Bearer {LITELLM_API_KEY}"},
+                json={"model": EMBED_MODEL, "input": text},
+            )
+            r.raise_for_status()
+            vectors.append(r.json()["data"][0]["embedding"])
+    return vectors
 
 
 async def _extract_pages(path: Path) -> list[tuple[int, str]]:

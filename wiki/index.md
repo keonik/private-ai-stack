@@ -25,6 +25,7 @@ Code-level decisions that are hard to reverse are ADRs in `docs/adr/`; find the 
 
 ## Recurring problems
 
+- [Batched embeddings](problem-batched-embeddings.md): padded batches give wrong vectors on the quantised model; one input per request.
 - [Model retirement](problem-model-retirement.md): deleting a model from the engine breaks callers, warm-ups and alerts unless every list follows.
 - [Dependency and image drift](problem-dependency-drift.md): floating tags, cached base images and the sweeps that pin them.
 - [Dependency holds](problem-dependency-holds.md): fixes waiting on upstream, checked on every security run.
