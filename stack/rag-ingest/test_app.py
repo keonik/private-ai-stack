@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """The service end to end with a fake embedder: `python test_app.py` — no test framework needed."""
+import asyncio
 import hashlib
 import json
 import os
@@ -13,6 +14,7 @@ os.environ.update(INBOX_DIR=str(ROOT / "inbox"), INDEX_DIR=str(ROOT / "index"), 
                   ACL_FILE=str(ROOT / "acl.json"), LITELLM_BASE_URL="http://127.0.0.1:9")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import app  # noqa: E402
+import httpx  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 DIM = 32
@@ -28,7 +30,23 @@ async def fake_embed(texts: list[str]) -> list[list[float]]:
     return out
 
 
-app._embed_raw = fake_embed
+real_embed, app._embed_raw = app._embed_raw, fake_embed
+
+
+def check_one_input_per_request() -> None:
+    sent = []
+
+    async def post(self, url, *, headers, json):
+        sent.append(json["input"])
+        return httpx.Response(200, json={"data": [{"embedding": [float(len(sent))]}]}, request=httpx.Request("POST", url))
+
+    original, httpx.AsyncClient.post = httpx.AsyncClient.post, post
+    try:
+        vectors = asyncio.run(real_embed(["a", "b b", "c c c"]))
+    finally:
+        httpx.AsyncClient.post = original
+    assert sent == ["a", "b b", "c c c"], "padded batches give wrong vectors, so each text is its own request"
+    assert vectors == [[1.0], [2.0], [3.0]], vectors
 
 
 def pdf(pages: list[str]) -> bytes:
@@ -61,6 +79,7 @@ def wait_for_chunks(c: TestClient, n: int) -> int:
 
 
 def main() -> None:
+    check_one_input_per_request()
     inbox = ROOT / "inbox"
     (inbox / "lease.pdf").write_bytes(pdf(["Rent is due on the first of each month",
                                            "Either party may terminate with thirty days notice"]))
