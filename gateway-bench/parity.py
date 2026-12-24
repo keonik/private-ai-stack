@@ -127,6 +127,18 @@ def run(binary, tool):
         call(port, "/v1/chat/completions", chat(stream=True))
         check("streams ask upstream for usage", json.loads(seen(good)[-1]["body"]).get("stream_options") == {"include_usage": True})
 
+        sneaky = socket.create_connection(("127.0.0.1", port), 5)
+        small = json.dumps(chat()).encode()
+        seen(good)
+        sneaky.sendall(b"POST /v1/chat/completions HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer sk-bench\r\nContent-Type: application/json\nX-Injected: 1\r\nContent-Length: %d\r\n\r\n" % len(small) + small)
+        sneaky.settimeout(5)
+        try:
+            sneaky.recv(4096)
+        except OSError:
+            pass
+        sneaky.close()
+        check("a bare line feed cannot add an upstream header", all("x-injected" not in r["headers"] for r in seen(good)))
+
         status, _, body = call(port, "/v1/embeddings", {"model": "local/embed", "input": "ping"})
         check("embeddings", status == 200 and len(json.loads(body)["data"][0]["embedding"]) == 768, status)
         status, headers, body = call(port, "/v1/audio/speech", {"model": "local/tts", "input": "hi", "voice": "af_heart"})

@@ -30,7 +30,7 @@ CPU against a mock upstream; medians of 5 repetitions in rotating order, no fail
 | Requests a second on one CPU, image chat | 120 | 673 | 9,277 | 8,850 |
 | Binary, MB | not one | 50.9 | 2.4 | 0.6 |
 | Image on disk / compressed, MB | 3260 / 728 | 76 / 19 | 144 / 31 | 141 / 31 |
-| Non-blank lines of code | | | 680 | 1,178 |
+| Non-blank lines of code | | | 680 | 1,180 |
 
 - "Or more": the gateway used only 0.5 to 0.97 of its CPU, so the mock or the load generator set the limit. The mock
   alone did 16,155 small chats and 12,577 streams a second. Compare CPU per request instead.
@@ -134,6 +134,9 @@ python3 gateway-bench/report.py
   a literal `$` in a string is `$$`; `PoolTasks` can only be provided in `main`.
 - **The compiler caught none of the one real bug**, which was mine: SSE chunks were held until the stream ended.
   `parity.py` caught it.
+- **A second bug was in the hand-written parser:** a bare line feed in a client's `Content-Type` was copied into the
+  upstream request, adding a header. Found on review, fixed, and now in `parity.py`. The fix (two string checks a
+  header line) came after the benchmark.
 - **Good:** `@derive(std.Json)`, DNS, SHA-256, `Mutex` and channels were all in `std`. No third-party code at all.
 - **Trust:** Blood is pre-alpha and its cryptography is unaudited, including the SHA-256 that checks keys here. This
   port also carries a hand-written HTTP parser that has only met friendly clients. Do not put it in front of anything.

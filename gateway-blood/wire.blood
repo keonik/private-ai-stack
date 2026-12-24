@@ -94,9 +94,11 @@ pub fn read_head(mut link: Link, timeout_ns: u64) -> Head needs { std.sys.Net, s
     let head: Head = Head { first: "", names: [], values: [] }
     for i in 0u64..lines.len() {
         if i == 0u64 {
+            if lines[i].contains("\n") || lines[i].contains("\r") { fail WireError { timed_out: false } }
             head.first = lines[i].clone()
         } else {
             let line: str = lines[i].clone()
+            if line.contains("\n") || line.contains("\r") { fail WireError { timed_out: false } }
             let colon: u64 = try { line.find(":")? } catch { std.NotFound { .. } => line.len() }
             if colon < line.len() {
                 head.names.push(line[0u64..colon].trim().clone())
