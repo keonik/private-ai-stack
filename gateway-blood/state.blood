@@ -1,0 +1,136 @@
+namespace gateway
+
+pub const BUCKET_COUNT: u64 = 10u64
+
+@derive(Copy)
+pub struct Breaker { failures: u64, open_until_ns: u64 }
+
+@derive(Copy)
+pub struct Window { minute: u64, count: u64 }
+
+@derive(Copy)
+pub struct Histogram { count: u64, sum_ns: u64, buckets: [u64; 10] }
+
+pub struct State {
+    breakers: Vec<Breaker>,
+    windows: Vec<Window>,
+    requests: Map<str, u64>,
+    durations: Vec<Histogram>,
+}
+
+pub fn bucket_bound_ms(i: u64) -> u64 {
+    let bounds: [u64; 10] = [5u64, 10u64, 25u64, 50u64, 100u64, 250u64, 1000u64, 5000u64, 30000u64, 300000u64]
+    bounds[i]
+}
+
+pub fn endpoint_name(i: u64) -> str {
+    if i == 0u64 { "/chat/completions" }
+    else if i == 1u64 { "/embeddings" }
+    else if i == 2u64 { "/audio/speech" }
+    else { "/audio/transcriptions" }
+}
+
+pub fn state_new(providers: u64, limits: u64) -> State {
+    let state: State = State { breakers: [], windows: [], requests: Map.new(), durations: [] }
+    for _i in 0u64..providers { state.breakers.push(Breaker { failures: 0u64, open_until_ns: 0u64 }) }
+    for _i in 0u64..limits { state.windows.push(Window { minute: 0u64, count: 0u64 }) }
+    for _i in 0u64..4u64 { state.durations.push(Histogram { count: 0u64, sum_ns: 0u64, buckets: [0u64; 10] }) }
+    state
+}
+
+pub fn breaker_is_open(mut state: State, provider: u64, now_ns: u64) -> bool {
+    state.breakers[provider].open_until_ns > now_ns
+}
+
+pub fn breaker_record(mut state: State, provider: u64, config: Provider, ok: bool, took_ns: u64, now_ns: u64) {
+    if config.breaker_failures == 0u64 { return }
+    let slow: bool = config.breaker_slow_ms > 0u64 && took_ns > config.breaker_slow_ms * 1_000_000u64
+    if ok && !slow {
+        state.breakers[provider] = Breaker { failures: 0u64, open_until_ns: 0u64 }
+        return
+    }
+    let failures: u64 = state.breakers[provider].failures + 1u64
+    let open_until_ns: u64 = if failures >= config.breaker_failures { now_ns + config.breaker_open_s * 1_000_000_000u64 } else { 0u64 }
+    state.breakers[provider] = Breaker { failures, open_until_ns }
+}
+
+pub struct Allowance { allowed: bool, limit: u64, remaining: u64, retry_after_s: u64 }
+
+pub fn rate_take(mut state: State, index: u64, limit: u64, now_s: u64) -> Allowance {
+    let minute: u64 = now_s / 60u64
+    let window: Window = state.windows[index]
+    let count: u64 = if window.minute == minute { window.count } else { 0u64 }
+    let retry_after_s: u64 = 60u64 - now_s % 60u64
+    if count >= limit { return Allowance { allowed: false, limit, remaining: 0u64, retry_after_s } }
+    state.windows[index] = Window { minute, count: count + 1u64 }
+    Allowance { allowed: true, limit, remaining: limit - count - 1u64, retry_after_s }
+}
+
+pub fn metrics_observe(mut state: State, move labels: str, endpoint: u64, took_ns: u64) {
+    let seen: u64 = state.requests.lookup(labels) ?? 0u64
+    state.requests.insert(move labels, seen + 1u64)
+    let histogram: Histogram = state.durations[endpoint]
+    histogram.count += 1u64
+    histogram.sum_ns += took_ns
+    for i in 0u64..BUCKET_COUNT {
+        if took_ns <= bucket_bound_ms(i) * 1_000_000u64 { histogram.buckets[i] += 1u64 }
+    }
+    state.durations[endpoint] = histogram
+}
+
+fn push_seconds(mut out: std.bytes.Bytes, ms: u64) {
+    out.push_u64(ms / 1000u64)
+    out.push_byte('.')
+    let fraction: u64 = ms % 1000u64
+    if fraction < 100u64 { out.push_byte('0') }
+    if fraction < 10u64 { out.push_byte('0') }
+    out.push_u64(fraction)
+}
+
+pub fn metrics_render(mut state: State, names: Vec<str>, now_ns: u64) -> std.bytes.Bytes {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    out.push_str("# TYPE gateway_requests_total counter\n")
+    state.requests.for_each({ labels, count =>
+        out.push_str("gateway_requests_total{")
+        out.push_str(labels)
+        out.push_str("} ")
+        out.push_u64(count)
+        out.push_byte('\n')
+    })
+    out.push_str("# TYPE gateway_request_duration_seconds histogram\n")
+    for endpoint in 0u64..state.durations.len() {
+        let histogram: Histogram = state.durations[endpoint]
+        let name: str = endpoint_name(endpoint)
+        for i in 0u64..BUCKET_COUNT {
+            out.push_str("gateway_request_duration_seconds_bucket{endpoint=\"")
+            out.push_str(name)
+            out.push_str("\",le=\"")
+            push_seconds(mut out, bucket_bound_ms(i))
+            out.push_str("\"} ")
+            out.push_u64(histogram.buckets[i])
+            out.push_byte('\n')
+        }
+        out.push_str("gateway_request_duration_seconds_bucket{endpoint=\"")
+        out.push_str(name)
+        out.push_str("\",le=\"+Inf\"} ")
+        out.push_u64(histogram.count)
+        out.push_str("\ngateway_request_duration_seconds_count{endpoint=\"")
+        out.push_str(name)
+        out.push_str("\"} ")
+        out.push_u64(histogram.count)
+        out.push_str("\ngateway_request_duration_seconds_sum{endpoint=\"")
+        out.push_str(name)
+        out.push_str("\"} ")
+        push_seconds(mut out, histogram.sum_ns / 1_000_000u64)
+        out.push_byte('\n')
+    }
+    out.push_str("# TYPE gateway_circuit_breaker_state gauge\n")
+    for i in 0u64..state.breakers.len() {
+        out.push_str("gateway_circuit_breaker_state{provider=\"")
+        out.push_str(names[i])
+        out.push_str("\"} ")
+        out.push_u64(if state.breakers[i].open_until_ns > now_ns { 2u64 } else { 0u64 })
+        out.push_byte('\n')
+    }
+    out
+}

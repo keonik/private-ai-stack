@@ -1,0 +1,25 @@
+name: gateway rebuild
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: ["gateway-rs/**", "gateway-blood/**", "gateway-bench/**", ".github/workflows/gateway-rebuild.yml"]
+  workflow_dispatch:
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: build and test the Rust gateway and the bench tool
+        run: |
+          (cd gateway-rs && cargo test --locked && cargo build --release --locked)
+          (cd gateway-bench/tool && cargo build --release --locked)
+      - name: Rust gateway against the mock upstream
+        run: python3 -I gateway-bench/parity.py gateway-rs/target/release/gateway
+      - name: Blood gateway against the mock upstream
+        run: |
+          docker build -t gw-blood:ci gateway-blood
+          id=$(docker create gw-blood:ci)
+          docker cp "$id:/gateway" "$RUNNER_TEMP/gateway-blood"
+          docker rm "$id"
+          python3 -I gateway-bench/parity.py "$RUNNER_TEMP/gateway-blood"

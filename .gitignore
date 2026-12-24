@@ -51,3 +51,7 @@ demo/voice/smart-turn-*.onnx
 
 # Machine-local service selection (see the file itself)
 stack/compose.override.yaml
+
+gateway-rs/target/
+gateway-bench/tool/target/
+gateway-blood/.blood/

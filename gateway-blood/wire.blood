@@ -1,0 +1,210 @@
+namespace gateway
+
+pub const MAX_HEAD: u64 = 65536u64
+pub const MAX_BODY: u64 = 26214400u64
+pub const READ_CHUNK: u64 = 65536u64
+
+pub struct WireError { timed_out: bool }
+
+pub linear struct Link {
+    fd: std.os.Fd,
+    poller: std.sys.Poller,
+    buf: std.bytes.Bytes,
+}
+
+pub fn link_new(move fd: std.os.Fd) -> Link needs { std.sys.Net, std.sys.Poll } fails { WireError } {
+    let poller: std.sys.Poller = try { std.sys.Poll.open()? } catch {
+        std.sys.IoError { .. } => {
+            std.sys.Net.close_quiet(move fd)
+            fail WireError { timed_out: false }
+        },
+    }
+    try { std.sys.Poll.register_fd(mut poller, fd.borrow(), std.sys.Token { raw: 1u64 }, std.sys.Interest.of(.Readable))? } catch {
+        std.sys.IoError { .. } => {
+            poll_close(mut poller)
+            std.sys.Net.close_quiet(move fd)
+            fail WireError { timed_out: false }
+        },
+    }
+    Link { fd: move fd, poller, buf: std.bytes.Bytes.with_capacity(4096u64) }
+}
+
+fn poll_close(mut poller: std.sys.Poller) needs { std.sys.Poll } {
+    try { std.sys.Poll.close(mut poller)? } catch { std.sys.IoError { .. } => {} }
+}
+
+pub fn link_close(move link: Link) needs { std.sys.Net, std.sys.Poll } {
+    let Link { fd, poller, buf: _ } = move link
+    poll_close(mut poller)
+    std.sys.Net.close_quiet(move fd)
+}
+
+pub fn link_send(link: Link, bytes: [u8]) needs { std.sys.Net } fails { WireError } {
+    try { std.sys.Net.send(link.fd, bytes)? } catch { std.sys.IoError { .. } => fail WireError { timed_out: false } }
+}
+
+pub fn link_wait(mut link: Link, timeout_ns: u64) needs { std.sys.Poll } fails { WireError } {
+    let events: Vec<std.sys.PollEvent> = Vec.with_capacity(2u64)
+    let ready: u64 = try { std.sys.Poll.wait(mut link.poller, mut events, .Some(timeout_ns))? } catch {
+        std.sys.IoError { .. } => fail WireError { timed_out: false },
+    }
+    if ready == 0u64 { fail WireError { timed_out: true } }
+}
+
+pub fn link_fill(mut link: Link, timeout_ns: u64) -> u64 needs { std.sys.Net, std.sys.Poll } fails { WireError } {
+    link_wait(mut link, timeout_ns)?
+    try { std.sys.Net.recv_upto(link.fd, mut link.buf, READ_CHUNK)? } catch {
+        std.sys.IoError { .. } => fail WireError { timed_out: false },
+    }
+}
+
+pub struct Head {
+    first: str,
+    names: Vec<str>,
+    values: Vec<str>,
+}
+
+pub fn head_get(head: Head, name: str) -> str {
+    for i in 0u64..head.names.len() {
+        if head.names[i].eq_ignore_ascii_case(name) { return head.values[i].clone() }
+    }
+    ""
+}
+
+pub fn read_head(mut link: Link, timeout_ns: u64) -> Head needs { std.sys.Net, std.sys.Poll } fails { WireError } {
+    let scanned: u64 = 0u64
+    let end: u64 = 0u64
+    loop {
+        let view: [u8] = link.buf.view_of()
+        let from: u64 = if scanned > 3u64 { scanned - 3u64 } else { 0u64 }
+        let hit: u64 = std.bytes.find(view, from, view.len(), "\r\n\r\n")
+        if hit < view.len() {
+            end = hit
+            break
+        }
+        scanned = view.len()
+        if scanned > MAX_HEAD { fail WireError { timed_out: false } }
+        if link_fill(mut link, timeout_ns)? == 0u64 { fail WireError { timed_out: false } }
+    }
+    let text: str = try { std.bytes.to_str(link.buf.view_of()[0u64..end])? } catch {
+        std.Malformed { .. } => fail WireError { timed_out: false },
+    }
+    link.buf.consume(end + 4u64)
+    let lines: Vec<str> = text.split("\r\n")
+    let head: Head = Head { first: "", names: [], values: [] }
+    for i in 0u64..lines.len() {
+        if i == 0u64 {
+            head.first = lines[i].clone()
+        } else {
+            let line: str = lines[i].clone()
+            let colon: u64 = try { line.find(":")? } catch { std.NotFound { .. } => line.len() }
+            if colon < line.len() {
+                head.names.push(line[0u64..colon].trim().clone())
+                head.values.push(line[colon + 1u64..line.len()].trim().clone())
+            }
+        }
+    }
+    head
+}
+
+pub enum Framing {
+    Length { left: u64 },
+    Chunked { left: u64, after_chunk: bool },
+    Close,
+    Done,
+}
+
+pub fn framing_of(head: Head, fallback: Framing) -> Framing fails { WireError } {
+    if head_get(head, "transfer-encoding").eq_ignore_ascii_case("chunked") {
+        return Framing.Chunked { left: 0u64, after_chunk: false }
+    }
+    let length: str = head_get(head, "content-length")
+    if length.is_empty() { return fallback }
+    let n: u64 = try { std.num.parse_u64(length)? } catch {
+        std.Malformed { .. } => fail WireError { timed_out: false },
+        std.Overflow { .. } => fail WireError { timed_out: false },
+    }
+    if n == 0u64 { Framing.Done } else { Framing.Length { left: n } }
+}
+
+fn need_line(mut link: Link, timeout_ns: u64) -> u64 needs { std.sys.Net, std.sys.Poll } fails { WireError } {
+    loop {
+        let view: [u8] = link.buf.view_of()
+        let hit: u64 = std.bytes.find(view, 0u64, view.len(), "\r\n")
+        if hit < view.len() { return hit }
+        if view.len() > MAX_HEAD { fail WireError { timed_out: false } }
+        if link_fill(mut link, timeout_ns)? == 0u64 { fail WireError { timed_out: false } }
+    }
+}
+
+fn hex_size(d: [u8]) -> u64 fails { WireError } {
+    let n: u64 = 0u64
+    let i: u64 = 0u64
+    while i < d.len() && d[i] != ';' {
+        let c: u8 = d[i]
+        let digit: u8 = if c >= '0' && c <= '9' { c - '0' }
+            else if c >= 'a' && c <= 'f' { c - 'a' + 10u8 }
+            else if c >= 'A' && c <= 'F' { c - 'A' + 10u8 }
+            else { fail WireError { timed_out: false } }
+        if n > MAX_BODY { fail WireError { timed_out: false } }
+        n = n * 16u64 + digit.to_u64()
+        i += 1u64
+    }
+    if i == 0u64 { fail WireError { timed_out: false } }
+    n
+}
+
+fn take_buffered(mut link: Link, most: u64, mut out: std.bytes.Bytes) -> u64 {
+    let have: u64 = link.buf.len()
+    let n: u64 = if have < most { have } else { most }
+    out.push_bytes(link.buf.view_of()[0u64..n])
+    link.buf.consume(n)
+    n
+}
+
+pub fn read_piece(mut link: Link, mut framing: Framing, mut out: std.bytes.Bytes, timeout_ns: u64) -> bool needs { std.sys.Net, std.sys.Poll } fails { WireError } {
+    match framing {
+        .Done => false,
+        .Length { left } => {
+            if link.buf.is_empty() && link_fill(mut link, timeout_ns)? == 0u64 { fail WireError { timed_out: false } }
+            let n: u64 = take_buffered(mut link, left, mut out)
+            framing = if n == left { Framing.Done } else { Framing.Length { left: left - n } }
+            true
+        },
+        .Close => {
+            if link.buf.is_empty() && link_fill(mut link, timeout_ns)? == 0u64 {
+                framing = Framing.Done
+                return false
+            }
+            let _ = take_buffered(mut link, link.buf.len(), mut out)
+            true
+        },
+        .Chunked { left, after_chunk } => {
+            if left > 0u64 {
+                if link.buf.is_empty() && link_fill(mut link, timeout_ns)? == 0u64 { fail WireError { timed_out: false } }
+                let n: u64 = take_buffered(mut link, left, mut out)
+                framing = Framing.Chunked { left: left - n, after_chunk: true }
+                return true
+            }
+            if after_chunk {
+                let blank: u64 = need_line(mut link, timeout_ns)?
+                if blank != 0u64 { fail WireError { timed_out: false } }
+                link.buf.consume(2u64)
+            }
+            let end: u64 = need_line(mut link, timeout_ns)?
+            let size: u64 = hex_size(link.buf.view_of()[0u64..end])?
+            link.buf.consume(end + 2u64)
+            if size == 0u64 {
+                loop {
+                    let trailer: u64 = need_line(mut link, timeout_ns)?
+                    link.buf.consume(trailer + 2u64)
+                    if trailer == 0u64 { break }
+                }
+                framing = Framing.Done
+                return false
+            }
+            framing = Framing.Chunked { left: size, after_chunk: false }
+            true
+        },
+    }
+}
