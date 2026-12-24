@@ -1,0 +1,125 @@
+namespace gateway
+
+pub struct Span { from: u64, to: u64 }
+
+pub fn skip_ws(d: [u8], at: u64) -> u64 {
+    let i: u64 = at
+    while i < d.len() && (d[i] == ' ' || d[i] == '\n' || d[i] == '\r' || d[i] == '\t') { i += 1u64 }
+    i
+}
+
+pub fn skip_string(d: [u8], at: u64) -> u64 {
+    let i: u64 = at + 1u64
+    while i < d.len() {
+        if d[i] == '\\' { i += 2u64 }
+        else if d[i] == '"' { return i + 1u64 }
+        else { i += 1u64 }
+    }
+    d.len()
+}
+
+pub fn skip_value(d: [u8], at: u64) -> u64 {
+    if at >= d.len() { return d.len() }
+    if d[at] == '"' { return skip_string(d, at) }
+    if d[at] == '{' || d[at] == '[' {
+        let depth: u64 = 0u64
+        let i: u64 = at
+        while i < d.len() {
+            if d[i] == '"' { i = skip_string(d, i) }
+            else {
+                if d[i] == '{' || d[i] == '[' { depth += 1u64 }
+                if d[i] == '}' || d[i] == ']' {
+                    depth -= 1u64
+                    if depth == 0u64 { return i + 1u64 }
+                }
+                i += 1u64
+            }
+        }
+        return d.len()
+    }
+    let i: u64 = at
+    while i < d.len() && d[i] != ',' && d[i] != '}' && d[i] != ']' && d[i] != ' ' && d[i] != '\n' && d[i] != '\r' { i += 1u64 }
+    i
+}
+
+pub fn top_level_value(d: [u8], key: str) -> Option<Span> {
+    let i: u64 = skip_ws(d, 0u64)
+    if i >= d.len() || d[i] != '{' { return .None }
+    i = skip_ws(d, i + 1u64)
+    let found: Option<Span> = .None
+    while i < d.len() && d[i] == '"' {
+        let key_end: u64 = skip_string(d, i)
+        if key_end >= d.len() { return .None }
+        let matches: bool = key_end - i == key.len() + 2u64 && std.bytes.find(d, i + 1u64, key_end - 1u64, key) == i + 1u64
+        i = skip_ws(d, key_end)
+        if i >= d.len() || d[i] != ':' { return .None }
+        i = skip_ws(d, i + 1u64)
+        let end: u64 = skip_value(d, i)
+        if matches { found = .Some(Span { from: i, to: end }) }
+        i = skip_ws(d, end)
+        if i < d.len() && d[i] == ',' { i = skip_ws(d, i + 1u64) }
+        else if i < d.len() && d[i] == '}' { return found }
+        else { return .None }
+    }
+    if i < d.len() && d[i] == '}' { found } else { .None }
+}
+
+pub fn append_member(mut object: std.bytes.Bytes, member: str) {
+    let d: [u8] = object.view_of()
+    let close: u64 = d.len()
+    while close > 0u64 && d[close - 1u64] != '}' { close -= 1u64 }
+    if close == 0u64 { return }
+    let tail: std.bytes.Bytes = std.bytes.Bytes.new()
+    tail.push_bytes(d[close - 1u64..d.len()])
+    object.resize(close - 1u64, 0u8)
+    object.push_byte(',')
+    object.push_str(member)
+    object.push_bytes(tail.view_of())
+}
+
+pub fn unquote(d: [u8]) -> Option<str> {
+    if d.len() < 2u64 || d[0u64] != '"' || d[d.len() - 1u64] != '"' { return .None }
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let i: u64 = 1u64
+    while i < d.len() - 1u64 {
+        if d[i] == '\\' { i += 1u64 }
+        out.push_byte(d[i])
+        i += 1u64
+    }
+    try { .Some(out.to_str()?) } catch { std.Malformed { .. } => .None }
+}
+
+pub fn push_json_string(mut out: std.bytes.Bytes, s: str) {
+    out.push_byte('"')
+    for i in 0u64..s.len() {
+        let c: u8 = s.byte(i)
+        if c == '"' || c == '\\' {
+            out.push_byte('\\')
+            out.push_byte(c)
+        } else if c < ' ' {
+            out.push_byte(' ')
+        } else {
+            out.push_byte(c)
+        }
+    }
+    out.push_byte('"')
+}
+
+pub fn number_after(d: [u8], marker: str) -> u64 {
+    let at: u64 = 0u64
+    let last: u64 = d.len()
+    loop {
+        let hit: u64 = std.bytes.find(d, at, d.len(), marker)
+        if hit == d.len() { break }
+        last = hit
+        at = hit + marker.len()
+    }
+    if last == d.len() { return 0u64 }
+    let i: u64 = skip_ws(d, last + marker.len())
+    let n: u64 = 0u64
+    while i < d.len() && d[i] >= '0' && d[i] <= '9' && n < 1_000_000_000_000u64 {
+        n = n * 10u64 + (d[i] - '0').to_u64()
+        i += 1u64
+    }
+    n
+}

@@ -1,0 +1,106 @@
+namespace gateway
+
+const USAGE_BATCH: u64 = 65536u64
+const MAX_WORKERS: u64 = 500u64
+
+fn write_usage(path: str, usage: std.sync.Channel<str>) needs { std.sys.Fs, std.sys.Stdio } {
+    let file: std.os.Fd = try { std.sys.Fs.open(path, std.sys.OpenHow.Append)? } catch {
+        std.sys.IoError { .. } => {
+            std.sys.Stdio.eprintln("cannot open usage log $path")
+            while recv_line(usage) {}
+            return
+        },
+    }
+    let batch: std.bytes.Bytes = std.bytes.Bytes.with_capacity(USAGE_BATCH)
+    loop {
+        let line: str = try { usage.recv()? } catch { std.sync.ChannelClosed { .. } => break }
+        batch.clear()
+        batch.push_str(line)
+        while batch.len() < USAGE_BATCH {
+            match usage.try_recv() {
+                .Ok(more) => batch.push_str(more),
+                .Err(_) => break,
+            }
+        }
+        try { std.sys.Fs.write_all(file, batch.view_of())? } catch { std.sys.IoError { .. } => std.sys.Stdio.eprintln("cannot write usage log") }
+    }
+    try { std.sys.Fs.close(move file)? } catch { std.sys.IoError { .. } => {} }
+}
+
+fn recv_line(usage: std.sync.Channel<str>) -> bool {
+    try {
+        let _ = usage.recv()?
+        true
+    } catch { std.sync.ChannelClosed { .. } => false }
+}
+
+fn serve(ctx: Ctx) -> u8 needs { std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.Clock, std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } {
+    let address: std.sys.SocketAddr = std.sys.SocketAddr.unspecified(ctx.config.listen_port.to_u16())
+    let listener: std.os.Fd = try { std.sys.Net.listen(address, std.sys.ListenOptions {})? } catch {
+        std.sys.IoError { .. } => {
+            std.sys.Stdio.eprintln("cannot listen")
+            return 1u8
+        },
+    }
+    let queue: std.sync.Channel<std.os.Fd> = std.sync.Channel.new<std.os.Fd>(0u64)
+    let usage: std.sync.Channel<str> = std.sync.Channel.new<str>(10000u64)
+    scope(max_concurrency = 512) {
+        let tasks = Vec.new_linear<std.tasks.Task<(), std.tasks.NoError>>()
+        tasks.push_linear(fork { write_usage(ctx.config.usage_log, usage) })
+        for _i in 0u64..std.num.min(ctx.config.workers, MAX_WORKERS) {
+            tasks.push_linear(fork { worker(ctx, queue, usage) })
+        }
+        let serving: bool = true
+        while serving {
+            let accepted: bool = try {
+                let fd: std.os.Fd = std.sys.Net.accept(listener)?
+                match queue.send(move fd) {
+                    .Ok(()) => (),
+                    .Err(.Closed { item }) => std.sys.Net.close_quiet(move item),
+                    .Err(.Full { item }) => std.sys.Net.close_quiet(move item),
+                }
+                true
+            } catch { std.sys.IoError { .. } => false }
+            if !accepted { std.time.sleep(std.time.millis(10i64)) }
+        }
+        queue.close()
+        usage.close()
+        tasks.drain_with { move task => std.tasks.Task.join_ok(move task) }
+    }
+    std.sync.Channel.close_drain(move queue) { move fd => std.sys.Net.close_quiet(move fd) }
+    std.sync.Channel.release(move usage)
+    std.sys.Net.close_quiet(move listener)
+    0u8
+}
+
+fn run(path: str) -> u8 needs { std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdio, std.tasks.Tasks } {
+    let ctx: Ctx = try { build(path)? } catch {
+        ConfigError { message } => {
+            std.sys.Stdio.eprintln(message)
+            return 2u8
+        },
+    }
+    let code: u8 = serve(ctx)
+    let Ctx { config: _, upstreams: _, state } = move ctx
+    let _ = std.sync.Mutex.into_inner(move state)
+    code
+}
+
+fn build(path: str) -> Ctx needs { std.sys.Env, std.sys.Fs } fails { ConfigError } {
+    let config: Config = load(path)?
+    let upstreams: Vec<Upstream> = []
+    for i in 0u64..config.providers.len() {
+        upstreams.push(parse_base_url(config.providers[i].base_url)?)
+    }
+    let state: State = state_new(config.providers.len(), config.rate_limits.len())
+    Ctx { config: move config, upstreams, state: std.sync.Mutex.new(move state) }
+}
+
+pub fn main() -> u8 needs { std.sys.Net, std.sys.Poll, std.sys.Dns, std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdio } {
+    let args: Vec<str> = std.os.args()
+    if args.len() != 1u64 {
+        std.sys.Stdio.eprintln("usage: gateway CONFIG")
+        return 2u8
+    }
+    provide { std.tasks.PoolTasks } { run(args[0u64]) }
+}

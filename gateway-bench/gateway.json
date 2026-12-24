@@ -1,0 +1,40 @@
+{
+  "listen_port": 8080,
+  "workers": 128,
+  "master_key": "${GATEWAY_MASTER_KEY}",
+  "usage_log": "${GATEWAY_USAGE_LOG}",
+  "timeout_s": 300,
+  "providers": [
+    {"name": "qwen", "base_url": "${QWEN_BASE_URL}", "api_key": "${OMLX_API_KEY}", "max_retries": 2, "breaker_failures": 0, "breaker_open_s": 0, "breaker_slow_ms": 0},
+    {"name": "alt", "base_url": "${ALT_BASE_URL}", "api_key": "${ALT_API_KEY}", "max_retries": 0, "breaker_failures": 3, "breaker_open_s": 60, "breaker_slow_ms": 4000},
+    {"name": "omlx", "base_url": "${OMLX_BASE_URL}", "api_key": "${OMLX_API_KEY}", "max_retries": 2, "breaker_failures": 0, "breaker_open_s": 0, "breaker_slow_ms": 0}
+  ],
+  "models": [
+    {"name": "local/chat", "attempt_timeout_s": 0, "targets": [{"provider": "qwen", "model": "qwen3.6-35b-a3b"}]},
+    {"name": "local/chat-alt", "attempt_timeout_s": 6, "targets": [{"provider": "alt", "model": "qwen3.6-35b-a3b"}, {"provider": "qwen", "model": "qwen3.6-35b-a3b"}]},
+    {"name": "local/chat-small", "attempt_timeout_s": 0, "targets": [{"provider": "qwen", "model": "qwen3.6-35b-a3b"}]},
+    {"name": "local/chat-code", "attempt_timeout_s": 0, "targets": [{"provider": "qwen", "model": "qwen3.6-35b-a3b"}]},
+    {"name": "qwen3.6-35b-a3b", "attempt_timeout_s": 0, "targets": [{"provider": "qwen", "model": "qwen3.6-35b-a3b"}]},
+    {"name": "Qwen3.8-27B-4bit", "attempt_timeout_s": 0, "targets": [{"provider": "qwen", "model": "qwen3.6-35b-a3b"}]},
+    {"name": "qwen3.8-27b-coder", "attempt_timeout_s": 0, "targets": [{"provider": "qwen", "model": "qwen3.6-35b-a3b"}]},
+    {"name": "gemma4-26b-a4b", "attempt_timeout_s": 0, "targets": [{"provider": "qwen", "model": "qwen3.6-35b-a3b"}]},
+    {"name": "qwen3.8-27b", "attempt_timeout_s": 0, "targets": [{"provider": "qwen", "model": "qwen3.6-35b-a3b"}]},
+    {"name": "qwen3.8-27b-4bit", "attempt_timeout_s": 0, "targets": [{"provider": "qwen", "model": "qwen3.6-35b-a3b"}]},
+    {"name": "local/embed", "attempt_timeout_s": 0, "targets": [{"provider": "omlx", "model": "embeddinggemma-300m"}]},
+    {"name": "local/stt", "attempt_timeout_s": 0, "targets": [{"provider": "omlx", "model": "whisper-turbo"}]},
+    {"name": "Qwen4-35B-A3B-oQ4e-mtp", "attempt_timeout_s": 0, "targets": [{"provider": "omlx", "model": "Qwen4-35B-A3B-oQ4e-mtp"}]},
+    {"name": "gemma-4-26b-a4b-it-4bit", "attempt_timeout_s": 0, "targets": [{"provider": "omlx", "model": "gemma-4-26b-a4b-it-4bit"}]},
+    {"name": "embeddinggemma-300m", "attempt_timeout_s": 0, "targets": [{"provider": "omlx", "model": "embeddinggemma-300m"}]},
+    {"name": "local/tts", "attempt_timeout_s": 0, "targets": [{"provider": "omlx", "model": "kokoro-tts"}]},
+    {"name": "kokoro-tts", "attempt_timeout_s": 0, "targets": [{"provider": "omlx", "model": "kokoro-tts"}]},
+    {"name": "whisper-turbo", "attempt_timeout_s": 0, "targets": [{"provider": "omlx", "model": "whisper-turbo"}]},
+    {"name": "parakeet-tdt-0.6b-v2", "attempt_timeout_s": 0, "targets": [{"provider": "omlx", "model": "parakeet-tdt-0.6b-v2"}]}
+  ],
+  "keys": [
+    {"name": "bench", "sha256": "c00397de4384b5bbaf14c02fe1ec7020d28d1eeab6a722c576c84b6678c41c29", "user_path": "/keys/bench", "allowed_models": []},
+    {"name": "limited", "sha256": "703eb1a04b05a6f9b78414ea4c18b2b3a1d9e2d408eff2816eb8ab02132c992a", "user_path": "/keys/pi", "allowed_models": ["local/embed"]}
+  ],
+  "rate_limits": [
+    {"user_path": "/keys/pi", "requests_per_minute": 3}
+  ]
+}

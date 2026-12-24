@@ -52,6 +52,18 @@ makes the same comparison when `demo/voice/` changes. After a failure, run the l
 
 Not run: `conversation.spec.ts` and "a typed message is answered". They need live speech and chat models.
 
+## Gateway rebuild (`gateway-rs`, `gateway-blood`, `gateway-bench`)
+
+```sh
+(cd gateway-rs && cargo test --locked && cargo build --release --locked)
+(cd gateway-bench/tool && cargo build --release --locked)
+(cd gateway-blood && blood build gateway.main --lto=full -o target-gateway)  # Blood 0.0.19
+python3 -I gateway-bench/parity.py gateway-rs/target/release/gateway
+python3 -I gateway-bench/parity.py gateway-blood/target-gateway && rm gateway-blood/target-gateway
+```
+
+Works when both print `all checks passed`. The benchmark is in [`gateway-bench/README.md`](../gateway-bench/README.md).
+
 ## Compose stack (`stack`)
 
 A throwaway project with its own name, ports, secrets and volumes, on CPU with tiny models. Prefer a machine with no
