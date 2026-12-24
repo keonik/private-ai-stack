@@ -5,6 +5,7 @@ mod state;
 
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
+use axum::serve::ListenerExt;
 use tokio::io::AsyncWriteExt;
 use tokio::sync::mpsc;
 
@@ -31,6 +32,9 @@ async fn write_usage(path: String, mut lines: mpsc::Receiver<String>) {
 
 async fn serve(config: config::Config) -> std::io::Result<()> {
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", config.listen_port)).await?;
+    let listener = listener.tap_io(|stream| {
+        let _ = stream.set_nodelay(true);
+    });
     let (usage, lines) = mpsc::channel(10000);
     tokio::spawn(write_usage(config.usage_log.clone(), lines));
     let client = reqwest::Client::builder().no_proxy().redirect(reqwest::redirect::Policy::none()).build().map_err(std::io::Error::other)?;

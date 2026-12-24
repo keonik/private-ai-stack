@@ -8,6 +8,8 @@ import tempfile
 import time
 from pathlib import Path
 
+import bench
+
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 BLOOD = os.environ.get("BLOOD", str(Path.home() / ".local/share/blood/0.0.19/blood"))
@@ -34,12 +36,15 @@ def fresh(source):
     return target
 
 
+stop_at = bench.clock_time(sys.argv[1]) if len(sys.argv) > 1 else None
+
+
 def wait_quiet():
-    for _ in range(240):
+    while stop_at is None or time.time() < stop_at:
         if os.getloadavg()[1] < 6:
             return
         time.sleep(30)
-    sys.exit("load stayed at 6 or above")
+    sys.exit("past the latest time, stopping")
 
 
 def main():

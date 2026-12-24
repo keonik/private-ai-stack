@@ -1,0 +1,76 @@
+{
+ "load5_start": 5.27587890625,
+ "runs": [
+  {
+   "language": "rust",
+   "run": 0,
+   "check_clean_s": 5.62464674981311,
+   "dev_clean_s": 4.236584042198956,
+   "dev_incremental_s": 0.4693465828895569,
+   "release_clean_s": 15.478168999776244,
+   "release_incremental_s": 8.577906707767397
+  },
+  {
+   "language": "blood",
+   "run": 0,
+   "check_clean_s": 0.30236104130744934,
+   "dev_clean_s": 0.9573814594186842,
+   "dev_incremental_s": 0.34201749972999096,
+   "release_clean_s": 3.317397290840745,
+   "release_incremental_s": 2.7488566250540316
+  },
+  {
+   "language": "blood",
+   "run": 1,
+   "check_clean_s": 0.23927141586318612,
+   "dev_clean_s": 0.8037423342466354,
+   "dev_incremental_s": 0.28442662488669157,
+   "release_clean_s": 3.4709614999592304,
+   "release_incremental_s": 2.7436195840127766
+  },
+  {
+   "language": "rust",
+   "run": 1,
+   "check_clean_s": 4.8393810000270605,
+   "dev_clean_s": 4.27130008302629,
+   "dev_incremental_s": 0.44471800001338124,
+   "release_clean_s": 15.161562374792993,
+   "release_incremental_s": 8.606488791760057
+  },
+  {
+   "language": "rust",
+   "run": 2,
+   "check_clean_s": 5.048718499951065,
+   "dev_clean_s": 4.172118416056037,
+   "dev_incremental_s": 0.44033520808443427,
+   "release_clean_s": 15.160278209019452,
+   "release_incremental_s": 8.985221249982715
+  },
+  {
+   "language": "blood",
+   "run": 2,
+   "check_clean_s": 0.32171174976974726,
+   "dev_clean_s": 0.8151343753561378,
+   "dev_incremental_s": 0.3015603329986334,
+   "release_clean_s": 3.3591977078467607,
+   "release_incremental_s": 2.754118542186916
+  }
+ ],
+ "load5_end": 5.16748046875,
+ "median": {
+  "rust": {
+   "check_clean_s": 5.05,
+   "dev_clean_s": 4.24,
+   "dev_incremental_s": 0.44,
+   "release_clean_s": 15.16,
+   "release_incremental_s": 8.61
+  },
+  "blood": {
+   "check_clean_s": 0.3,
+   "dev_clean_s": 0.82,
+   "dev_incremental_s": 0.3,
+   "release_clean_s": 3.36,
+   "release_incremental_s": 2.75
+  }
+ }
+}

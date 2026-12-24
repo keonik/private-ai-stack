@@ -30,6 +30,8 @@ def main():
 
     print("### Memory\n")
     table(["", *NAMES.values()], [
+        ["Idle RSS, MiB", *[f"{data['idle'][n]['rss_mib']:.1f}" for n in NAMES]],
+        ["Highest RSS under load, MiB", *[f"{max(r['rss_mib'] for r in pick(latency, target=n) + pick(throughput, target=n)):.1f}" for n in NAMES]],
         ["Idle, MiB", *[f"{data['idle'][n]['mib']:.1f}" for n in NAMES]],
         ["Idle, anonymous MiB", *[f"{data['idle'][n]['anon_mib']:.1f}" for n in NAMES]],
         ["Highest under load, MiB", *[f"{max(r['mib'] for r in pick(latency, target=n) + pick(throughput, target=n)):.1f}" for n in NAMES]],

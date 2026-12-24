@@ -34,13 +34,25 @@ def load5():
     return os.getloadavg()[1]
 
 
-def wait_quiet():
-    for _ in range(240):
+deadlines = {"start": None, "stop": None}
+
+
+def clock_time(text):
+    if not text:
+        return None
+    hour, minute = map(int, text.split(":"))
+    now = time.localtime()
+    when = time.mktime((now.tm_year, now.tm_mon, now.tm_mday, hour, minute, 0, 0, 0, -1))
+    return when if when > time.time() else when + 86400
+
+
+def wait_quiet(limit="stop"):
+    while deadlines[limit] is None or time.time() < deadlines[limit]:
         if load5() < 6:
             return
         print(f"5-minute load {load5():.1f}, waiting", flush=True)
         time.sleep(30)
-    sys.exit("load stayed at 6 or above, stopping")
+    sys.exit(f"past the latest {limit} time, stopping")
 
 
 def run_container(name, image, *options, command=()):
@@ -74,10 +86,12 @@ def wait_http(url, seconds=240):
 def cgroup(name):
     ident = docker("inspect", "-f", "{{.Id}}", f"{NET}-{name}")
     out = docker("exec", f"{NET}-reader", "sh", "-c",
-                 f"d=$(find /cg -type d -name '*{ident}*' | head -1); cat $d/cpu.stat $d/memory.current; grep -E '^(anon|inactive_file) ' $d/memory.stat")
-    fields = dict(line.split() for line in out.splitlines() if " " in line)
-    current = int(next(line for line in out.splitlines() if " " not in line))
-    return {"cpu_us": int(fields["usage_usec"]), "mib": (current - int(fields["inactive_file"])) / 2**20, "anon_mib": int(fields["anon"]) / 2**20}
+                 f"d=$(find /cg -type d -name '*{ident}*' | head -1); cat $d/cpu.stat $d/memory.current; grep -E '^(anon|inactive_file) ' $d/memory.stat; "
+                 "for p in $(cat $d/cgroup.procs); do grep VmRSS /proc/$p/status; done")
+    resident = sum(int(line.split()[1]) for line in out.splitlines() if line.startswith("VmRSS:"))
+    fields = dict(line.split() for line in out.splitlines() if " " in line and not line.startswith("VmRSS:"))
+    current = int(next(line for line in out.splitlines() if line.isdigit()))
+    return {"cpu_us": int(fields["usage_usec"]), "mib": (current - int(fields["inactive_file"])) / 2**20, "anon_mib": int(fields["anon"]) / 2**20, "rss_mib": resident / 1024}
 
 
 def setup():
@@ -85,7 +99,7 @@ def setup():
     docker("network", "create", "--label", f"{NET}=1", NET)
     run_container("postgres", "pgvector/pgvector:pg16", "-e", "POSTGRES_PASSWORD=bench", "-e", "POSTGRES_USER=bench", "-e", "POSTGRES_DB=litellm", "--cpuset-cpus", "6")
     run_container("client", "gw-client:bench")
-    run_container("reader", "debian:trixie-slim", "--cgroupns", "host", "-v", "/sys/fs/cgroup:/cg:ro", command=("sleep", "infinity"))
+    run_container("reader", "debian:trixie-slim", "--cgroupns", "host", "-v", "/sys/fs/cgroup:/cg:ro", "--pid", "host", command=("sleep", "infinity"))
     run_container("mock", "gw-tool:bench", "--cpuset-cpus", "2,3", command=("mock", "--latency-ms", "20", "--interval-ms", "5"))
     run_container("mock0", "gw-tool:bench", "--cpuset-cpus", "2,3", command=("mock", "--latency-ms", "0", "--interval-ms", "0"))
     run_container("load", "gw-tool:bench", "--cpuset-cpus", "4,5", "--entrypoint", "sleep", command=("infinity",))
@@ -128,17 +142,14 @@ def start_gateway(name, mock):
 
 def make_key(name, url):
     if name == "litellm":
-        status, text = http(f"{url}/key/generate", MASTER, {"key_alias": "bench"})
+        status, text = http(f"{url}/key/generate", MASTER, {"key_alias": f"bench-{time.time_ns()}"})
         field = "key"
     elif name == "gomodel":
-        status, text = http(f"{url}/admin/auth-keys", MASTER, {"name": "bench", "user_path": "/keys/bench"})
+        status, text = http(f"{url}/admin/auth-keys", MASTER, {"name": f"bench-{time.time_ns()}", "user_path": "/keys/bench"})
         field = "value"
     else:
         return "sk-bench"
     if status not in (200, 201):
-        status_models, _ = http(f"{url}/admin/auth-keys", MASTER)
-        if name == "gomodel" and status_models == 200:
-            sys.exit(f"gomodel key creation failed with {status}: {text[:300]}")
         sys.exit(f"{name} key creation failed with {status}: {text[:300]}")
     return json.loads(text)[field]
 
@@ -166,7 +177,6 @@ def forwarded(url, key):
 
 
 def measure(args):
-    wait_quiet()
     results = {"started": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "load5_start": load5(), "idle": {}, "forwarded": {}, "latency": [], "throughput": []}
     urls = {"direct": None}
     for name in GATEWAYS:
@@ -231,7 +241,7 @@ def measure(args):
                     after = cgroup(name)
                     extra = {"cpu_us_per_request": (after["cpu_us"] - before["cpu_us"]) / max(1, row["ok"]),
                              "postgres_cpu_us_per_request": (cgroup("postgres")["cpu_us"] - pg_before) / max(1, row["ok"]),
-                             "cores_used": (after["cpu_us"] - before["cpu_us"]) / 1e6 / row["seconds"], "mib": after["mib"], "anon_mib": after["anon_mib"]}
+                             "cores_used": (after["cpu_us"] - before["cpu_us"]) / 1e6 / row["seconds"], "mib": after["mib"], "anon_mib": after["anon_mib"], "rss_mib": after["rss_mib"]}
                 results["throughput"].append({"rep": rep, "target": name, "scenario": scenario, **row, **extra})
             if name != "direct":
                 docker("pause", f"{NET}-{name}")
@@ -257,9 +267,13 @@ if __name__ == "__main__":
     parser.add_argument("--idle", type=int, default=45)
     parser.add_argument("--latency-seconds", type=int, default=8)
     parser.add_argument("--throughput-seconds", type=int, default=6)
+    parser.add_argument("--start-by", help="HH:MM, give up if the load has not cleared by then")
+    parser.add_argument("--stop-by", help="HH:MM, abandon the run at the next pause after this")
     parser.add_argument("--out", default=str(HERE / "results/bench.json"))
     args = parser.parse_args()
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    deadlines.update(start=clock_time(args.start_by), stop=clock_time(args.stop_by))
+    wait_quiet("start")
     try:
         setup()
         measure(args)

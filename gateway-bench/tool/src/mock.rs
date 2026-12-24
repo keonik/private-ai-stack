@@ -1,6 +1,7 @@
 use axum::body::{Body, Bytes};
 use axum::extract::State;
 use axum::http::{HeaderValue, Request, Response, StatusCode, header};
+use axum::serve::ListenerExt;
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -104,6 +105,9 @@ pub async fn run(arguments: &[String]) {
         eprintln!("cannot listen on {port}");
         std::process::exit(1);
     };
+    let listener = listener.tap_io(|stream| {
+        let _ = stream.set_nodelay(true);
+    });
     let router = axum::Router::new().fallback(handle).layer(axum::extract::DefaultBodyLimit::disable()).with_state(mock);
     if axum::serve(listener, router).await.is_err() {
         std::process::exit(1);
