@@ -13,6 +13,7 @@ Tracked in [issue #16](https://github.com/keonik/private-ai-stack/issues/16). Re
 - 2026-12-18: LiteLLM v1.112.0 idled at 1.12 GiB and held 1.22 GiB under load in a 6 GiB Docker VM. Its memory is the Python import cost (415 packages, 913 MB venv), not traffic.
 - 2026-12-18: `enterpilot/gomodel` 0.2.14 (Go, MIT) idled at about 80 MiB and held 53 MiB after about 800 requests, on the same backend and the same requests.
 - A Rust rewrite (3.4 MB idle in the bench-please axum result) would save roughly 50 MiB more than GoModel and cost a rewrite of auth, keys, usage and metrics. Not taken.
+- 2026-12-24: the rewrite was built as an experiment in Rust and Blood and measured; see [the gateway rebuilds](decision-gateway-rebuild.md).
 
 ## What was proven on a side-by-side instance
 

@@ -1,0 +1,92 @@
+namespace gateway
+
+@derive(std.Json)
+pub struct Provider {
+    name: str,
+    base_url: str,
+    api_key: str,
+    max_retries: u64,
+    breaker_failures: u64,
+    breaker_open_s: u64,
+    breaker_slow_ms: u64,
+}
+
+@derive(std.Json)
+pub struct Target { provider: str, model: str }
+
+@derive(std.Json)
+pub struct Model { name: str, attempt_timeout_s: u64, targets: Vec<Target> }
+
+@derive(std.Json)
+pub struct Key { name: str, sha256: str, user_path: str, allowed_models: Vec<str> }
+
+@derive(std.Json)
+pub struct RateLimit { user_path: str, requests_per_minute: u64 }
+
+@derive(std.Json)
+pub struct Config {
+    listen_port: u64,
+    workers: u64,
+    master_key: str,
+    usage_log: str,
+    timeout_s: u64,
+    providers: Vec<Provider>,
+    models: Vec<Model>,
+    keys: Vec<Key>,
+    rate_limits: Vec<RateLimit>,
+}
+
+pub struct ConfigError { message: str }
+
+pub fn expand(text: str) -> str needs { std.sys.Env } fails { ConfigError } {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let src: [u8] = std.bytes.of_str(text).view_of()
+    let at: u64 = 0u64
+    while at < src.len() {
+        let open: u64 = std.bytes.find(src, at, src.len(), "$${")
+        out.push_bytes(src[at..open])
+        if open == src.len() { break }
+        let close: u64 = std.bytes.find_byte(src, open, src.len(), '}')
+        if close == src.len() { fail ConfigError { message: "unterminated variable" } }
+        let name: str = try { std.bytes.to_str(src[open + 2u64..close])? } catch {
+            std.Malformed { .. } => fail ConfigError { message: "bad variable name" },
+        }
+        let .Some(value) = std.sys.Env.var(name) else { fail ConfigError { message: "$name is not set" } }
+        out.push_str(value)
+        at = close + 1u64
+    }
+    try { out.to_str()? } catch { std.Malformed { .. } => fail ConfigError { message: "config is not UTF-8" } }
+}
+
+pub fn load(path: str) -> Config needs { std.sys.Env, std.sys.Fs } fails { ConfigError } {
+    let text: str = try { std.sys.Fs.read_text(path)? } catch {
+        std.sys.IoError { .. } => fail ConfigError { message: "cannot read $path" },
+        std.Malformed { .. } => fail ConfigError { message: "config is not UTF-8" },
+    }
+    let expanded: str = expand(text)?
+    try { std.json.decode<Config>(expanded)? } catch {
+        std.json.Bad { .. } => fail ConfigError { message: "config does not match the format" },
+    }
+}
+
+pub struct Upstream { host: str, port: u16, prefix: str }
+
+pub fn parse_base_url(url: str) -> Upstream fails { ConfigError } {
+    let bad: str = "base_url must be http://host:port/path: $url"
+    if !url.starts_with("http://") { fail ConfigError { message: bad } }
+    let rest: str = url[7u64..url.len()].clone()
+    let parts: Vec<str> = rest.split("/")
+    let authority: str = try { parts.get(0u64)? } catch { std.NotFound { .. } => fail ConfigError { message: bad } }
+    let prefix: str = rest[authority.len()..rest.len()].clone()
+    let hp: Vec<str> = authority.split(":")
+    let host: str = try { hp.get(0u64)? } catch { std.NotFound { .. } => fail ConfigError { message: bad } }
+    let port: u64 = 80u64
+    if hp.len() == 2u64 {
+        port = try { std.num.parse_u64(hp.get(1u64)?)? } catch {
+            std.NotFound { .. } => fail ConfigError { message: bad },
+            std.Malformed { .. } => fail ConfigError { message: bad },
+            std.Overflow { .. } => fail ConfigError { message: bad },
+        }
+    }
+    Upstream { host, port: port.to_u16(), prefix }
+}
