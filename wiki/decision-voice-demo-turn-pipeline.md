@@ -6,7 +6,7 @@ date: 2026-12-19
 ---
 # Decision: voice demo turn pipeline
 
-Recorded from comments deleted from `demo/voice/` at `keonik/private-ai-stack@68e8770`. The rules that must not be undone are in [ADR 0003](../docs/adr/0003-interrupting-the-reply-is-decided-from-what-was-heard.md) and [ADR 0005](../docs/adr/0005-reply-sentences-are-synthesised-one-at-a-time.md); this page holds the measurements and the smaller choices.
+Recorded from comments deleted from `demo/voice/` at `keonik/private-ai-stack@4a9b8f6`. The rules that must not be undone are in [ADR 0003](../docs/adr/0003-interrupting-the-reply-is-decided-from-what-was-heard.md) and [ADR 0005](../docs/adr/0005-reply-sentences-are-synthesised-one-at-a-time.md); this page holds the measurements and the smaller choices.
 
 ## One request per turn
 

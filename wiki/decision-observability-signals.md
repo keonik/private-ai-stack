@@ -6,7 +6,7 @@ date: 2026-12-19
 ---
 # Decision: what the alerts and exporters measure
 
-Recorded from comments deleted from `stack/observability/` at `keonik/private-ai-stack@68e8770`.
+Recorded from comments deleted from `stack/observability/` at `keonik/private-ai-stack@4a9b8f6`.
 
 ## Alerts (`grafana/build_alerts.py`)
 

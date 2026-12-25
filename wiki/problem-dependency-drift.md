@@ -6,7 +6,7 @@ date: 2026-12-14
 ---
 # Recurring problem: dependency and image drift
 
-What has drifted, and the fix that landed, as of `keonik/private-ai-stack@d6d8a5b`.
+What has drifted, and the fix that landed, as of `keonik/private-ai-stack@a2e2ad9`.
 
 - **Floating image tags.** `litellm:main-stable` moved 1.99.1 to 1.112.0 on a plain pull; PR #5 (2026-12-13) pinned `v1.112.0`. Open WebUI (`:main`) and Ollama (`:latest`) were pinned in PR #10 (2026-12-14). Pin every image; upgrade on purpose.
 - **Cached base images.** The deployer's `docker build` reused stale local bases, so patches never arrived; PR #6 (2026-12-13) builds with `--pull`. A build now fails, and the old version keeps serving, if the registry is down.
@@ -15,7 +15,7 @@ What has drifted, and the fix that landed, as of `keonik/private-ai-stack@d6d8a5
 
 Traps recorded in those PRs:
 
-- FastAPI 0.132+ rejects JSON without a Content-Type; the three apps set `strict_content_type=False` and test it (PR #4, `f2b1bab`).
+- FastAPI 0.132+ rejects JSON without a Content-Type; the three apps set `strict_content_type=False` and test it (PR #4, `00e0ad7`).
 - onnxruntime has no cp315 wheels, so the voice image stays on `python:3.14-slim` while rag-ingest is on 3.15 (PR #4, PR #8).
 - laya-mlx bumps must keep `stack/laya/calibration.json` valid; PR #4 and #8 checked probabilities are identical.
 - Grafana 13 is a stateful major and gets its own PR with a backup step (PR #8, 2026-12-13).

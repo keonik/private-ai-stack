@@ -1,6 +1,6 @@
 # Wiki index
 
-Agent memory for this repo: interlinked pages that future sessions read before working here. Seeded 2026-12-14 at `keonik/private-ai-stack@d6d8a5b`.
+Agent memory for this repo: interlinked pages that future sessions read before working here. Seeded 2026-12-14 at `keonik/private-ai-stack@a2e2ad9`.
 
 Pages follow the [`wiki` skill](https://github.com/keonik/skills/blob/main/skills/wiki/SKILL.md). This wiki is public like the rest of the repo, so it holds no hostnames, addresses, personal details or secrets.
 

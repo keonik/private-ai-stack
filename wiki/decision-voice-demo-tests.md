@@ -6,7 +6,7 @@ date: 2026-12-19
 ---
 # Decision: how the voice demo's browser tests are built
 
-Recorded from comments deleted from `demo/voice/web/` at `keonik/private-ai-stack@68e8770`.
+Recorded from comments deleted from `demo/voice/web/` at `keonik/private-ai-stack@4a9b8f6`.
 
 - **Why the UI tests exist.** Three UI bugs shipped that could not be seen from a terminal: a dialog that never opened, a mobile-silent reply and a speech gate that only fired for a shout. A browser catches the first class in two seconds (`tests/ui.spec.ts`).
 - **One worker.** The conversation tests share one GPU; running them side by side distorts every latency they measure (`playwright.config.ts`).
