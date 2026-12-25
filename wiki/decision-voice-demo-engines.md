@@ -6,7 +6,7 @@ date: 2026-12-19
 ---
 # Decision: voice demo engines, voices and models
 
-Recorded from comments deleted from `demo/voice/` at `keonik/private-ai-stack@68e8770`. The measurements are the evidence behind the constants in `demo/voice/app.py`; re-measure before changing them.
+Recorded from comments deleted from `demo/voice/` at `keonik/private-ai-stack@4a9b8f6`. The measurements are the evidence behind the constants in `demo/voice/app.py`; re-measure before changing them.
 
 ## Chat models
 

@@ -6,7 +6,7 @@ date: 2026-12-19
 ---
 # Decision: voice demo access, limits and privacy
 
-Recorded from comments deleted from `demo/voice/` at `keonik/private-ai-stack@68e8770`.
+Recorded from comments deleted from `demo/voice/` at `keonik/private-ai-stack@4a9b8f6`.
 
 ## Limits
 
