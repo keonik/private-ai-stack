@@ -136,8 +136,16 @@ def check(env, state, logfile):
     body = {"model": "local/embed", "input": "ping"}
     g_status, g_secs = probe(env["gateway"], env["key"], "/v1/embeddings", body)
     a_status, a_secs = probe(env["alt_url"], env["alt_key"], "/v1/embeddings", body)
-    _, chat_secs = probe(env["alt_url"], env["alt_key"], "/v1/chat/completions", {"model": "local/chat-small", "max_tokens": 1, "messages": [{"role": "user", "content": "ping"}]}, timeout=30)
-    record = {"event": "check", "gateway_status": g_status, "gateway_s": round(g_secs, 3), "standby_status": a_status, "standby_s": round(a_secs, 3), "standby_chat_s": round(chat_secs, 3)}
+    chat = {"model": "local/chat-small", "max_tokens": 1, "messages": [{"role": "user", "content": "ping"}]}
+    state["checks"] += 1
+    if state["checks"] % 2:
+        gc_status, gc_secs = probe(env["gateway"], env["key"], "/v1/chat/completions", chat, timeout=30)
+        ac_status, ac_secs = probe(env["alt_url"], env["alt_key"], "/v1/chat/completions", chat, timeout=30)
+    else:
+        ac_status, ac_secs = probe(env["alt_url"], env["alt_key"], "/v1/chat/completions", chat, timeout=30)
+        gc_status, gc_secs = probe(env["gateway"], env["key"], "/v1/chat/completions", chat, timeout=30)
+    record = {"event": "check", "gateway_status": g_status, "gateway_s": round(g_secs, 3), "standby_status": a_status, "standby_s": round(a_secs, 3),
+              "gateway_chat_status": gc_status, "gateway_chat_s": round(gc_secs, 3), "standby_chat_status": ac_status, "standby_chat_s": round(ac_secs, 3)}
     reasons = []
 
     if g_status != 200 and a_status == 200:
@@ -161,27 +169,16 @@ def check(env, state, logfile):
         if rate > float(env["max_5xx"]):
             reasons.append(f"5xx rate {rate:.2%} over {int(now - since)}s")
 
-    fresh = [r for r in rows if r["ts"] >= max(now - int(env["latency_window"]), state["armed_at"])]
-    f = summarise(fresh, env["captcha_client"])
-    if f["chat_n"] >= int(env["min_latency_requests"]) and base.get("chat_p95"):
-        limit = base["chat_p95"] * float(env["latency_factor"])
-        record["chat_p95_limit"] = round(limit, 3)
-        record["fresh_chat_n"] = f["chat_n"]
-        record["fresh_chat_p95"] = round(f["chat_p95"], 3)
-        history = [v for t, v in state["chat_history"] if t <= now - int(env["history_age"])]
-        reference = sorted(history)[len(history) // 2] if len(history) >= int(env["history_min"]) else None
-        record["history_p95"] = round(reference, 3) if reference else None
-        slow = f["chat_p95"] > limit and reference is not None and f["chat_p95"] > reference * float(env["history_factor"])
-        state["chat_history"] = [(t, v) for t, v in state["chat_history"] if t > now - 1800] + [(now, f["chat_p95"])]
-        engine_slow = chat_secs > max(2.0, 4 * state["chat_median"])
-        record["latency_over_limit"] = slow
-        record["engine_slow"] = engine_slow
-        state["slow_checks"] = state["slow_checks"] + 1 if slow and not engine_slow else 0
+    if ac_status == 200:
+        allowed = ac_secs * float(env["latency_factor"]) + float(env["latency_slack"])
+        slow = gc_status != 200 or gc_secs > allowed
+        record["gateway_chat_allowed_s"] = round(allowed, 3)
+        record["gateway_chat_slow"] = slow
+        state["slow_checks"] = state["slow_checks"] + 1 if slow else 0
         if state["slow_checks"] >= int(env["slow_checks"]):
-            reasons.append(f"chat p95 {f['chat_p95']:.2f}s above {limit:.2f}s in the last {env['latency_window']}s, {state['slow_checks']} checks in a row")
+            reasons.append(f"the same one-token chat took {gc_secs:.2f}s through the gateway against {ac_secs:.2f}s through the standby, {state['slow_checks']} checks in a row")
     else:
         state["slow_checks"] = 0
-        state["chat_history"] = [(t, v) for t, v in state["chat_history"] if t > now - 1800]
 
     if s["captcha_n"] >= int(env["min_captcha"]):
         rate = s["captcha_errors"] / s["captcha_n"]
@@ -190,9 +187,6 @@ def check(env, state, logfile):
         if rate > max(2 * floor, floor + float(env["captcha_margin"])):
             reasons.append(f"captcha error rate {rate:.2%} against {floor:.2%} before")
 
-    state["chat_samples"] = (state["chat_samples"] + [chat_secs])[-30:]
-    ordered = sorted(state["chat_samples"])
-    state["chat_median"] = ordered[len(ordered) // 2]
     log_line(logfile, record)
     return reasons
 
@@ -221,15 +215,11 @@ def main():
         "captcha_client": os.environ.get("WD_CAPTCHA_CLIENT", "gameplan"),
         "window": os.environ.get("WD_WINDOW_SECONDS", "300"),
         "min_requests": os.environ.get("WD_MIN_REQUESTS", "20"),
-        "latency_window": os.environ.get("WD_LATENCY_WINDOW_SECONDS", "120"),
-        "min_latency_requests": os.environ.get("WD_MIN_LATENCY_REQUESTS", "10"),
         "slow_checks": os.environ.get("WD_SLOW_CHECKS", "3"),
-        "history_age": os.environ.get("WD_HISTORY_AGE_SECONDS", "600"),
-        "history_min": os.environ.get("WD_HISTORY_MIN_CHECKS", "5"),
-        "history_factor": os.environ.get("WD_HISTORY_FACTOR", "1.5"),
         "min_captcha": os.environ.get("WD_MIN_CAPTCHA", "30"),
         "max_5xx": os.environ.get("WD_MAX_5XX", "0.01"),
         "latency_factor": os.environ.get("WD_LATENCY_FACTOR", "2"),
+        "latency_slack": os.environ.get("WD_LATENCY_SLACK_SECONDS", "0.5"),
         "captcha_margin": os.environ.get("WD_CAPTCHA_MARGIN", "0.03"),
     }
     Path(env["state"]).mkdir(parents=True, exist_ok=True)
@@ -248,7 +238,7 @@ def main():
         log_line(logfile, {"event": "disarmed"})
         return
 
-    state = {"health_fails": 0, "slow_checks": 0, "chat_history": [], "chat_samples": [], "chat_median": 0.3, "baseline": {}, "armed_at": 0.0}
+    state = {"health_fails": 0, "slow_checks": 0, "checks": 0, "baseline": {}, "armed_at": 0.0}
     while True:
         started = time.time()
         if armed.exists():
