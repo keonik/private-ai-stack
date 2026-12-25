@@ -14,6 +14,9 @@ services:
   postgres:
     image: pgvector/pgvector:pg16
     restart: unless-stopped
+    oom_score_adj: -900
+    mem_reservation: 256m
+    mem_limit: 1g
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-litellm}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
@@ -29,6 +32,9 @@ services:
   litellm:
     image: ghcr.io/berriai/litellm:v1.112.9
     restart: unless-stopped
+    oom_score_adj: -500
+    mem_reservation: 1280m
+    mem_limit: 2g
     depends_on:
       postgres:
         condition: service_healthy
@@ -82,6 +88,9 @@ services:
     image: enterpilot/gomodel:0.2.14
     profiles: ["gomodel"]
     restart: unless-stopped
+    oom_score_adj: -900
+    mem_reservation: 64m
+    mem_limit: 512m
     depends_on:
       gomodel-db:
         condition: service_completed_successfully

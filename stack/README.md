@@ -364,6 +364,31 @@ One bug worth keeping in mind, found while testing it: `colima status | grep -q 
 "colima is not running" — the watchdog would have sat out the exact failure it exists for. Capture the
 output and match it, don't pipe it into a short-circuiting grep.
 
+### When something else fills the Docker VM
+
+The colima VM is shared with every project on the Mac, so another project's containers can starve this
+one. On 2026-12-24 at 10:44 a benchmark run started about thirty-five app-and-database pairs, dozens of
+trial containers and several image builds in the default VM (6 GiB). The kernel OOM killer then killed
+LiteLLM, the largest container, over and over until about 11:08, and Postgres workers with it, so GoModel
+stalled on its database too. oMLX runs on the host and never noticed. Read the VM's own kernel log to tell
+this apart from an engine stall:
+
+```sh
+colima ssh -- sudo journalctl -k --since "1 hour ago" | grep -E "Killed process|invoked oom-killer"
+```
+
+What stops a repeat ([ADR 0008](../docs/adr/0008-the-gateway-path-is-the-oom-killers-last-pick.md)):
+
+- `postgres`, `gomodel` and `litellm` carry a negative `oom_score_adj`, a memory limit well above their
+  seven-day peak and a reservation, so the killer picks anything else first. To protect running containers
+  without recreating them, run `docker update --memory <limit> --memory-swap <limit> --memory-reservation <res> <container>`
+  and write the score to every process in the container from inside the VM:
+  `colima ssh -- sudo sh -c 'echo -900 > /proc/<pid>/oom_score_adj'`. Use the pids from `docker top <container> -eo pid`.
+- The default VM gets 12 GiB: set `memory: 12` in `~/.colima/default/colima.yaml` and `colima restart`,
+  which restarts every container, so do it when a restart is acceptable. It idles at about 3 GiB used.
+- Benchmarks, trials and throwaway builds go in the `ci` profile (`docker --context colima-ci`), a VM of
+  their own with 12 GiB. That is a habit for other projects, not something this repo can enforce.
+
 ## Grafana through a tunnel
 
 Grafana behaves like the chat UI: point a Cloudflare tunnel (or any reverse proxy) at `localhost:3001`
