@@ -16,6 +16,6 @@ Models on the engine change often (18 commits touched `stack/litellm/config.yaml
 | 2026-12-05/06 | Models deleted from the engine's model directory; the demo kept its last engine list and warmed a deleted speech model, and "Model requests failing" fired and resolved every few minutes for days | Router lists only what the engine serves (`9ac2357`); the demo drops vanished engines (`627ac8c`); the alert counts 5xx only and the warm-up alert is retired (`537171a`) |
 | 2026-12-05 | An embedding model was deleted by mistake and restored | Restored; comment in `stack/litellm/config.yaml` at `d6d8a5b` |
 
-Checklist when deleting a model (inferred from the rows above, 2026-12-14): remove or alias its route in `stack/litellm/config.yaml`, check the demo's discovery and warm-up, check `local/*` friendly names still point at something served, and regenerate alerts with `stack/observability/grafana/build_alerts.py` if a rule watched it.
+Checklist when deleting a model (inferred from the rows above, 2026-12-14): remove or alias its route in `stack/litellm/config.yaml`, check the demo's discovery and warm-up, check `local/*` friendly names still point at something served, move `is_pinned` to the replacement if the retired model was pinned ([cold loads](problem-cold-loads.md)), and regenerate alerts with `stack/observability/grafana/build_alerts.py` if a rule watched it.
 
-Related: [backends and model names](decision-backends-and-model-names.md).
+Related: [backends and model names](decision-backends-and-model-names.md), [cold loads](problem-cold-loads.md).

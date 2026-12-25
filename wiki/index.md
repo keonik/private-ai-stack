@@ -28,6 +28,7 @@ Code-level decisions that are hard to reverse are ADRs in `docs/adr/`; find the 
 
 - [Batched embeddings](problem-batched-embeddings.md): padded batches give wrong vectors on the quantised model; one input per request.
 - [Model retirement](problem-model-retirement.md): deleting a model from the engine breaks callers, warm-ups and alerts unless every list follows.
+- [Cold loads](problem-cold-loads.md): a model that is not pinned unloads after 15 idle minutes and the next call waits 3-5 s, 13 s from a cold disk (M4 Max figures).
 - [Dependency and image drift](problem-dependency-drift.md): floating tags, cached base images and the sweeps that pin them.
 - [Dependency holds](problem-dependency-holds.md): fixes waiting on upstream, checked on every security run.
 - [Host outages on macOS](problem-host-outages.md): login agents, colima, bind mounts; the incidents and where each is written up.
