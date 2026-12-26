@@ -121,6 +121,23 @@ GoModel keeps keys, usage, budgets and request logs in the `gomodel` database on
 
 LiteLLM is retired but kept: its service is behind the `litellm` profile, its config and its `litellm` database stay, and `scripts/litellm-restore.sh [dump]` brings it back and points the gateway at it. The cutover, the watchdog and the retirement are in [the runbook](../docs/runbook-gomodel-cutover.md).
 
+### `inferctl`: the engine and the gateway from one command
+
+`scripts/inferctl.sh` reports and restarts the host side: oMLX on :8002, the auth gateway on :11435 and GoModel on :4001. Install it once from the live checkout, so it reads that checkout's `.env`:
+
+```sh
+ln -sf "$PWD/scripts/inferctl.sh" ~/.local/bin/inferctl
+inferctl status     # engine, gateway, GoModel health and model count, bind address, watchdog, listeners, keys
+inferctl restart    # stop the engine (launchd starts it again), wait for /health, then reload the gateway
+inferctl reload     # restart the gateway alone
+```
+
+- `status` lists GoModel's models with the master key from `.env` (`INFER_STACK_ENV` overrides the path). The key goes to curl on stdin, so it never appears in the process list, and only the count is printed.
+- An empty `lsof` or `pgrep` is an answer, not an error. Under `set -e` and `pipefail` a check that found nothing used to end the script, so `restart` with no engine on :8002 exited 1 and never reloaded the gateway.
+- `lsof -t` prints a pid for each listening socket, so the pids are deduplicated before use.
+- Whether the watchdog is loaded comes from `launchctl print`, never `launchctl list | grep -q`: grep exits on the first match, launchctl takes SIGPIPE, and `pipefail` turns the match into a failure.
+- `omlx serve` run from a terminal writes its host back into `~/.omlx/settings.json`, and its default listens on every address, so `status` flags any host other than `127.0.0.1`.
+
 ## Why these pieces
 
 - **LiteLLM** as the single choke point: keys, budgets, audit, and backend
