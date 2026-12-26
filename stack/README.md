@@ -391,7 +391,8 @@ What stops a repeat ([ADR 0008](../docs/adr/0008-the-gateway-path-is-the-oom-kil
   `colima restart` at 23:12, and when the agent host reaped that idle session at 23:46 it killed the
   tree, the VM died with it, and a supervisor started it again 30 seconds later.
 - Benchmarks, trials and throwaway builds go in the `ci` profile (`docker --context colima-ci`), a VM of
-  their own with 12 GiB. That is a habit for other projects, not something this repo can enforce.
+  their own with 6 CPU and 6 GiB (shrunk from 12 and 12 on 2026-12-26, owner-approved). That is a habit
+  for other projects, not something this repo can enforce.
 
 ## Grafana through a tunnel
 
