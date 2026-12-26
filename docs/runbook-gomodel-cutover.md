@@ -57,9 +57,9 @@ What a rollback leaves behind:
 
 `scripts/gateway-watchdog.py` checks the public gateway every minute while armed and runs the rollback command when any of these holds:
 
-- the gateway's health probe fails twice in a row while the same probe through LiteLLM succeeds (when both fail, the engine is the problem and a rollback would not help);
+- the gateway's health probe fails twice in a row while the same probe through the standby succeeds (LiteLLM until its retirement, oMLX directly since) (when both fail, the engine is the problem and a rollback would not help);
 - more than 1% of the requests in the last five minutes answered 5xx (at least 20 requests);
-- the same one-token chat, sent through the gateway and through LiteLLM on every check, takes more than twice as long through the gateway plus half a second, or fails through the gateway while LiteLLM answers, at three checks in a row (`WD_LATENCY_FACTOR`, `WD_LATENCY_SLACK_SECONDS`, `WD_SLOW_CHECKS`). Both probes reach the same engine, so this measures what the gateway adds and nothing else; the order alternates each check so a long prefill landing on one side does not bias every check. Client request durations are not judged: three earlier rules built on them rolled back a healthy gateway for an engine stall, a heavy chat workload and two long-prompt agent requests, each as slow through LiteLLM.
+- the same one-token chat, sent through the gateway and through the standby on every check, takes more than twice as long through the gateway plus half a second, or fails through the gateway while the standby answers, at three checks in a row (`WD_LATENCY_FACTOR`, `WD_LATENCY_SLACK_SECONDS`, `WD_SLOW_CHECKS`). Both probes reach the same engine, so this measures what the gateway adds and nothing else; the order alternates each check so a long prefill landing on one side does not bias every check. Client request durations are not judged: three earlier rules built on them rolled back a healthy gateway for an engine stall, a heavy chat workload and two long-prompt agent requests, each as slow through LiteLLM.
 - the captcha client's error rate (status 400 and up) in the last five minutes is over twice its previous 24 hours, and at least three points above (at least 30 requests).
 
 It reads the proxy's access log, so it needs no extra metric. Every check and every rollback is one JSON line in its state directory's `watchdog.log`. Configure it from an env file in the gitignored overlay (gateway URL, the file holding a probe token, the standby URL and token file, the access log, the state directory and `WD_ROLLBACK_CMD`, the one-step rollback above); see the top of the script for the variables.
@@ -85,22 +85,30 @@ Any failure that is not an oMLX failure is a rollback and a note in [the decisio
 
 ## Retire LiteLLM
 
-After a clean soak, in one PR plus the host steps below.
+Done on 2026-12-25 after 24 clean hours on GoModel (cutover 2026-12-24 22:21). LiteLLM is retired, not deleted:
 
-On the host:
+- `stack/compose.yaml`: `litellm` sits behind the `litellm` profile, so `docker compose up -d` and the keepalive agent no longer start it. `gomodel` and `gomodel-db` are in the default set. `open-webui` and `rag-ingest` call `MODEL_GATEWAY_URL`, which defaults to `http://gomodel:8080/v1`.
+- `stack/litellm/config.yaml` stays, so a restore needs no edit.
+- Its data stays in the `litellm` database on the stack's Postgres, which nightly `backup.sh` dumps as `postgres.sql.gz`. The retirement also took a dump of its own, `backups/<time>/litellm.sql.gz`.
+- The container was stopped and removed with `docker compose rm -sf litellm`. The image stays on the machine.
 
-1. `scripts/backup.sh`, then export the spend log you want to keep: `pg_dump -t '"LiteLLM_SpendLogs"'` from the `litellm` database into the backup directory.
-2. Move the internal callers to GoModel (below), then `docker compose stop litellm`. Keep the container and its volume for another week.
-3. After that week, `docker compose rm -f litellm`. The Postgres container stays: GoModel's usage, the RAG index and Open WebUI use it.
+Restore in one command, from `stack/`:
 
-In the PR:
+```sh
+scripts/litellm-restore.sh                                  # database still there
+scripts/litellm-restore.sh backups/<time>/litellm.sql.gz    # database lost: load the dump first
+```
 
-- `stack/compose.yaml`: remove the `litellm` service, move the `gomodel` service off the `gomodel` profile into the default set, and point `open-webui` and `rag-ingest` at `http://gomodel:8080/v1`. Their `depends_on` follow.
-- `stack/litellm/config.yaml`: delete it. A route change is then one edit in `stack/gomodel/config.yaml`, and `docker compose restart gomodel` applies it.
-- `stack/observability`: remove the `litellm` Prometheus job, the `litellm_*` alert rules and dashboard panels (`overview.json` rows that read `LiteLLM_SpendLogs`), and the `LiteLLM spend (Postgres)` datasource.
-- `stack/scripts`: `smoke.sh` calls `LiteLLM_SpendLogs` and `/health/liveliness`; `import-litellm-keys.sh` is deleted once no LiteLLM database is left to read; `rag_eval.py` and the `rag/` and `extract/` default URLs move to `:4001`.
-- `.github/stack-smoke/` and `.agents/run.md`: the CI and validation stacks run GoModel instead.
-- Docs: `stack/README.md` (the "See who called what" row, the LiteLLM passages), `wiki/decision-backends-and-model-names.md` ("LiteLLM is the only door" becomes GoModel), `wiki/decision-gomodel-gateway.md` (record the date of cutover and retirement), `wiki/problem-model-retirement.md`, and `wiki/index.md`. Update the `LITELLM_*` variable names in a separate later change: renaming them breaks every existing `.env`.
+It starts `litellm` on its published port and, when the overlay has `local/gateway-switch.sh`, points the gateway at it. To go back to GoModel afterwards, run `local/gateway-switch.sh gomodel`, then `docker compose rm -sf litellm`.
+
+The watchdog has no hot standby any more. Its standby is oMLX directly (`WD_STANDBY_URL`, `WD_STANDBY_CHAT_MODEL`, `WD_STANDBY_EMBED_MODEL`), so the health rule and the paired one-token probe compare GoModel with the engine it fronts. `WD_ROLLBACK_CMD` is unset. When a rule fires, the watchdog logs an `alert` line naming `WD_RESTORE_HINT` (by default the restore above), posts the same to `NTFY_URL` when that is set, and disarms. A person decides whether to restore.
+
+Not done yet:
+
+- CI smoke still runs the stack through LiteLLM (`--profile litellm`, `MODEL_GATEWAY_URL=http://litellm:4000/v1`), because GoModel's config has no Ollama provider for the CI models.
+- The `litellm_*` alert rules, the overview panels that read `LiteLLM_SpendLogs`, and the `LiteLLM spend (Postgres)` datasource now read nothing. Remove them with the rest of the consumers below.
+- `smoke.sh`, `healthcheck.sh`, `rag_eval.py` and the `rag/` and `extract/` default URLs still name LiteLLM's port.
+- Rename the `LITELLM_*` variables in a separate change: renaming them breaks every existing `.env`.
 
 ## Consumers of LiteLLM's spend log and metrics
 

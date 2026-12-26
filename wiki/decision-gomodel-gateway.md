@@ -6,7 +6,7 @@ date: 2026-12-18
 ---
 # Decision: GoModel as the gateway
 
-Tracked in [issue #16](https://github.com/keonik/private-ai-stack/issues/16). Related: [backends and model names](decision-backends-and-model-names.md), whose "LiteLLM is the only door" rule this keeps with a different gateway.
+Cutover 2026-12-24 22:21 ET; LiteLLM retired 2026-12-25 after 24 clean hours, kept behind the `litellm` profile with `stack/scripts/litellm-restore.sh` ([runbook](../docs/runbook-gomodel-cutover.md#retire-litellm)). Tracked in [issue #16](https://github.com/keonik/private-ai-stack/issues/16). Related: [backends and model names](decision-backends-and-model-names.md), whose "LiteLLM is the only door" rule this keeps with a different gateway.
 
 ## Why
 

@@ -31,6 +31,7 @@ services:
 
   litellm:
     image: ghcr.io/berriai/litellm:v1.112.9
+    profiles: ["litellm"]
     restart: unless-stopped
     oom_score_adj: -500
     mem_reservation: 1280m
@@ -70,7 +71,6 @@ services:
 
   gomodel-db:
     image: pgvector/pgvector:pg16
-    profiles: ["gomodel"]
     restart: "no"
     depends_on:
       postgres:
@@ -86,7 +86,6 @@ services:
 
   gomodel:
     image: enterpilot/gomodel:0.2.14
-    profiles: ["gomodel"]
     restart: unless-stopped
     oom_score_adj: -900
     mem_reservation: 64m
@@ -119,20 +118,24 @@ services:
     image: ghcr.io/open-webui/open-webui:v0.14.3
     restart: unless-stopped
     depends_on:
+      gomodel:
+        condition: service_healthy
+        required: false
       litellm:
         condition: service_healthy
+        required: false
     environment:
       WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY:?set WEBUI_SECRET_KEY in .env}
       WEBUI_AUTH: "True"
       ENABLE_SIGNUP: ${ENABLE_SIGNUP:-True}     # set False after the first admin exists
       DEFAULT_USER_ROLE: pending               # admin approves new users
-      # All model traffic goes through LiteLLM so it is keyed and audited.
-      OPENAI_API_BASE_URL: http://litellm:4000/v1
+      # All model traffic goes through the gateway (GoModel) so it is keyed and audited.
+      OPENAI_API_BASE_URL: ${MODEL_GATEWAY_URL:-http://gomodel:8080/v1}
       OPENAI_API_KEY: ${LITELLM_MASTER_KEY}
       ENABLE_OLLAMA_API: "False"
       # Retrieval through the rag-ingest tool server (register in Admin > Tools).
       RAG_EMBEDDING_ENGINE: openai
-      RAG_OPENAI_API_BASE_URL: http://litellm:4000/v1
+      RAG_OPENAI_API_BASE_URL: ${MODEL_GATEWAY_URL:-http://gomodel:8080/v1}
       RAG_OPENAI_API_KEY: ${LITELLM_MASTER_KEY}
       RAG_EMBEDDING_MODEL: ${EMBED_MODEL:-local/embed}
       ENABLE_COMMUNITY_SHARING: "False"
@@ -147,10 +150,14 @@ services:
     build: ./rag-ingest
     restart: unless-stopped
     depends_on:
+      gomodel:
+        condition: service_healthy
+        required: false
       litellm:
         condition: service_healthy
+        required: false
     environment:
-      LITELLM_BASE_URL: http://litellm:4000/v1
+      LITELLM_BASE_URL: ${MODEL_GATEWAY_URL:-http://gomodel:8080/v1}
       LITELLM_API_KEY: ${LITELLM_MASTER_KEY}
       EMBED_MODEL: ${EMBED_MODEL:-local/embed}
       CHAT_MODEL: ${CHAT_MODEL:-local/chat}

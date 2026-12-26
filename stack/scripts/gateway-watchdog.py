@@ -119,30 +119,44 @@ def log_line(path, record):
     print(line, flush=True)
 
 
+def alert_only(env, reasons, logfile):
+    log_line(logfile, {"event": "alert", "reasons": reasons, "restore": env["restore_hint"]})
+    if env["ntfy"]:
+        message = "Gateway watchdog: " + "; ".join(reasons) + ". Restore by hand: " + env["restore_hint"]
+        try:
+            urllib.request.urlopen(urllib.request.Request(env["ntfy"], data=message.encode()), timeout=10).read()
+        except (OSError, ValueError) as e:
+            log_line(logfile, {"event": "alert-notify-failed", "error": str(e)[:200]})
+    Path(env["state"], "armed").unlink(missing_ok=True)
+
+
 def rollback(env, reasons, logfile):
+    if not env["rollback_cmd"]:
+        alert_only(env, reasons, logfile)
+        return
     log_line(logfile, {"event": "rollback", "reasons": reasons})
     result = subprocess.run(env["rollback_cmd"], shell=True, capture_output=True, text=True)
     log_line(logfile, {"event": "rollback-command", "exit": result.returncode, "out": (result.stdout + result.stderr)[-400:]})
     if result.returncode == 0:
         Path(env["state"], "armed").unlink(missing_ok=True)
     time.sleep(3)
-    status, took = probe(env["gateway"], env["key"], "/v1/embeddings", {"model": "local/embed", "input": "ping"})
+    status, took = probe(env["gateway"], env["key"], "/v1/embeddings", {"model": env["embed_model"], "input": "ping"})
     log_line(logfile, {"event": "after-rollback", "gateway_status": status, "seconds": round(took, 3)})
 
 
 def check(env, state, logfile):
     now = time.time()
     window = int(env["window"])
-    body = {"model": "local/embed", "input": "ping"}
-    g_status, g_secs = probe(env["gateway"], env["key"], "/v1/embeddings", body)
-    a_status, a_secs = probe(env["alt_url"], env["alt_key"], "/v1/embeddings", body)
-    chat = {"model": "local/chat-small", "max_tokens": 1, "messages": [{"role": "user", "content": "ping"}]}
+    g_status, g_secs = probe(env["gateway"], env["key"], "/v1/embeddings", {"model": env["embed_model"], "input": "ping"})
+    a_status, a_secs = probe(env["alt_url"], env["alt_key"], "/v1/embeddings", {"model": env["standby_embed_model"], "input": "ping"})
+    chat = {"model": env["chat_model"], "max_tokens": 1, "messages": [{"role": "user", "content": "ping"}]}
+    standby_chat = dict(chat, model=env["standby_chat_model"])
     state["checks"] += 1
     if state["checks"] % 2:
         gc_status, gc_secs = probe(env["gateway"], env["key"], "/v1/chat/completions", chat, timeout=30)
-        ac_status, ac_secs = probe(env["alt_url"], env["alt_key"], "/v1/chat/completions", chat, timeout=30)
+        ac_status, ac_secs = probe(env["alt_url"], env["alt_key"], "/v1/chat/completions", standby_chat, timeout=30)
     else:
-        ac_status, ac_secs = probe(env["alt_url"], env["alt_key"], "/v1/chat/completions", chat, timeout=30)
+        ac_status, ac_secs = probe(env["alt_url"], env["alt_key"], "/v1/chat/completions", standby_chat, timeout=30)
         gc_status, gc_secs = probe(env["gateway"], env["key"], "/v1/chat/completions", chat, timeout=30)
     record = {"event": "check", "gateway_status": g_status, "gateway_s": round(g_secs, 3), "standby_status": a_status, "standby_s": round(a_secs, 3),
               "gateway_chat_status": gc_status, "gateway_chat_s": round(gc_secs, 3), "standby_chat_status": ac_status, "standby_chat_s": round(ac_secs, 3)}
@@ -210,7 +224,13 @@ def main():
         "alt_key": token(need("WD_STANDBY_KEY_FILE")),
         "log": os.path.expanduser(need("WD_ACCESS_LOG")),
         "state": os.path.expanduser(need("WD_STATE_DIR")),
-        "rollback_cmd": need("WD_ROLLBACK_CMD"),
+        "rollback_cmd": os.environ.get("WD_ROLLBACK_CMD", ""),
+        "restore_hint": os.environ.get("WD_RESTORE_HINT", "stack/scripts/litellm-restore.sh"),
+        "ntfy": os.environ.get("NTFY_URL", ""),
+        "embed_model": os.environ.get("WD_EMBED_MODEL", "local/embed"),
+        "chat_model": os.environ.get("WD_CHAT_MODEL", "local/chat-small"),
+        "standby_embed_model": os.environ.get("WD_STANDBY_EMBED_MODEL", os.environ.get("WD_EMBED_MODEL", "local/embed")),
+        "standby_chat_model": os.environ.get("WD_STANDBY_CHAT_MODEL", os.environ.get("WD_CHAT_MODEL", "local/chat-small")),
         "probe_client": os.environ.get("WD_PROBE_CLIENT", "watchdog"),
         "captcha_client": os.environ.get("WD_CAPTCHA_CLIENT", "gameplan"),
         "window": os.environ.get("WD_WINDOW_SECONDS", "300"),

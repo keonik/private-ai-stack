@@ -19,6 +19,7 @@ jobs:
           cp .env.example .env
           sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=ci$(openssl rand -hex 8)/; s/^LITELLM_MASTER_KEY=.*/LITELLM_MASTER_KEY=sk-ci$(openssl rand -hex 8)/; s/^WEBUI_SECRET_KEY=.*/WEBUI_SECRET_KEY=ci$(openssl rand -hex 8)/" .env
           echo "OLLAMA_BASE_URL=http://ollama:11434" >> .env
+          echo "MODEL_GATEWAY_URL=http://litellm:4000/v1" >> .env
           mkdir -p data/inbox && cp ../rag/corpus/*.txt data/inbox/
           sudo chown -R 10001 data  # rag-ingest runs as uid 10001 and writes ./data
       - name: ollama (cpu) + tiny models
@@ -28,7 +29,7 @@ jobs:
           docker compose exec -T ollama ollama pull nomic-embed-text
           docker compose exec -T ollama ollama pull qwen3:0.6b
       - name: up
-        run: docker compose --profile linux up -d --build --wait --wait-timeout 600
+        run: docker compose --profile linux --profile litellm up -d --build --wait --wait-timeout 600
       - name: smoke
         run: ./scripts/smoke.sh
       - name: logs on failure
