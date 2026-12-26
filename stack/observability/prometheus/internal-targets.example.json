@@ -1,10 +1,10 @@
 [
  {
   "targets": [
-   "http://litellm:4000/health/liveliness"
+   "http://gomodel:8080/health"
   ],
   "labels": {
-   "name": "litellm",
+   "name": "gomodel",
    "kind": "stack"
   }
  },

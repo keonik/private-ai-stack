@@ -107,19 +107,19 @@ Send both. Each backend ignores the other's flag, and LiteLLM forwards both.
 The reranker in `../rag` does exactly this. Forgetting it does not error — it
 silently burns the token budget on reasoning and returns an empty answer.
 
-## Trying GoModel beside LiteLLM
+## The gateway: GoModel
 
-GoModel is a Go gateway that idles at about 50 MiB where LiteLLM holds 1.2 GiB ([decision](../wiki/decision-gomodel-gateway.md)). It is off by default and shares no port with LiteLLM.
+GoModel is a Go gateway that idles at about 50 MiB where LiteLLM held 1.2 GiB ([decision](../wiki/decision-gomodel-gateway.md)). It replaced LiteLLM on 2026-12-24 and is in the default set; Open WebUI and rag-ingest reach it at `http://gomodel:8080/v1` (`MODEL_GATEWAY_URL`).
 
 ```sh
-docker compose --profile gomodel up -d gomodel
-./scripts/import-litellm-keys.sh
 curl -s localhost:${GOMODEL_PORT:-4001}/v1/models -H "Authorization: Bearer $LITELLM_MASTER_KEY"
 ```
 
-`gomodel/config.yaml` holds the providers, model names and rate limits. `import-litellm-keys.sh` copies LiteLLM's live keys by hash, so clients keep their tokens. `new-gomodel-key.sh <alias> [rpm]` issues a new one. The Grafana "gateway" dashboard reads its metrics and, in its history row, the `usage` table.
+`gomodel/config.yaml` holds the providers, model names and rate limits. `new-gomodel-key.sh <alias> [rpm]` issues a key. `import-litellm-keys.sh` copied LiteLLM's keys by hash at the cutover, so clients kept their tokens. The Grafana "gateway" dashboard reads its metrics and, in its history row, the `usage` table.
 
-GoModel keeps keys, usage, budgets and request logs in the `gomodel` database on the stack's Postgres (the one-shot `gomodel-db` service creates it). Request bodies and headers are not logged, as in LiteLLM. `backup.sh` dumps the database as `gomodel.sql.gz` and `restore.sh` restores it, so keys and usage survive a rebuild. `scripts/gateway-replay.py` sends the same requests to LiteLLM and GoModel, alternating, and compares status, latency, streaming usage and response shape; it refuses to run from :55 to :10. The cutover and rollback are in [the runbook](../docs/runbook-gomodel-cutover.md).
+GoModel keeps keys, usage, budgets and request logs in the `gomodel` database on the stack's Postgres (the one-shot `gomodel-db` service creates it). Request bodies and headers are not logged. `backup.sh` dumps the database as `gomodel.sql.gz` and `restore.sh` restores it, so keys and usage survive a rebuild.
+
+LiteLLM is retired but kept: its service is behind the `litellm` profile, its config and its `litellm` database stay, and `scripts/litellm-restore.sh [dump]` brings it back and points the gateway at it. The cutover, the watchdog and the retirement are in [the runbook](../docs/runbook-gomodel-cutover.md).
 
 ## Why these pieces
 
