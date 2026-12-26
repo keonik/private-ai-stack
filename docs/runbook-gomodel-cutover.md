@@ -58,7 +58,7 @@ What a rollback leaves behind:
 `scripts/gateway-watchdog.py` checks the public gateway every minute while armed and runs the rollback command when any of these holds:
 
 - the gateway's health probe fails twice in a row while the same probe through the standby succeeds (LiteLLM until its retirement, oMLX directly since) (when both fail, the engine is the problem and a rollback would not help);
-- more than 1% of the requests in the last five minutes answered 5xx (at least 20 requests);
+- more than 1% of the requests in the last five minutes answered 5xx (at least 20 requests), with new 5xx since the previous check, at two checks in a row (`WD_MAX_5XX`, `WD_5XX_CHECKS`). One blip, such as the VM restart at 23:47 on 2026-12-25 that gave two 5xx, stays in the five-minute window but adds none after it, so it no longer disarms the watchdog;
 - the same one-token chat, sent through the gateway and through the standby on every check, takes more than twice as long through the gateway plus half a second, or fails through the gateway while the standby answers, at three checks in a row (`WD_LATENCY_FACTOR`, `WD_LATENCY_SLACK_SECONDS`, `WD_SLOW_CHECKS`). Both probes reach the same engine, so this measures what the gateway adds and nothing else; the order alternates each check so a long prefill landing on one side does not bias every check. Client request durations are not judged: three earlier rules built on them rolled back a healthy gateway for an engine stall, a heavy chat workload and two long-prompt agent requests, each as slow through LiteLLM.
 - the captcha client's error rate (status 400 and up) in the last five minutes is over twice its previous 24 hours, and at least three points above (at least 30 requests).
 
