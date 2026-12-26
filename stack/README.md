@@ -386,6 +386,10 @@ What stops a repeat ([ADR 0008](../docs/adr/0008-the-gateway-path-is-the-oom-kil
   `colima ssh -- sudo sh -c 'echo -900 > /proc/<pid>/oom_score_adj'`. Use the pids from `docker top <container> -eo pid`.
 - The default VM gets 12 GiB: set `memory: 12` in `~/.colima/default/colima.yaml` and `colima restart`,
   which restarts every container, so do it when a restart is acceptable. It idles at about 3 GiB used.
+  Run that restart from your own terminal, never from an agent's shell: `colima start` leaves the VM's
+  host agent (`limactl`) in the process tree of whatever ran it. On 2026-12-25 an agent ran
+  `colima restart` at 23:12, and when the agent host reaped that idle session at 23:46 it killed the
+  tree, the VM died with it, and a supervisor started it again 30 seconds later.
 - Benchmarks, trials and throwaway builds go in the `ci` profile (`docker --context colima-ci`), a VM of
   their own with 12 GiB. That is a habit for other projects, not something this repo can enforce.
 

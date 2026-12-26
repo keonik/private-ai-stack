@@ -180,8 +180,14 @@ def check(env, state, logfile):
     if s["requests"] >= int(env["min_requests"]):
         rate = s["server_errors"] / s["requests"]
         record["server_error_rate"] = round(rate, 4)
-        if rate > float(env["max_5xx"]):
-            reasons.append(f"5xx rate {rate:.2%} over {int(now - since)}s")
+        fresh = sum(1 for r in rows if r["status"] >= 500 and r["ts"] >= state["last_check"])
+        record["fresh_server_errors"] = fresh
+        state["error_checks"] = state["error_checks"] + 1 if rate > float(env["max_5xx"]) and fresh else 0
+        if state["error_checks"] >= int(env["error_checks"]):
+            reasons.append(f"5xx rate {rate:.2%} over {int(now - since)}s, with new 5xx in each of {state['error_checks']} checks in a row")
+    else:
+        state["error_checks"] = 0
+    state["last_check"] = now
 
     if ac_status == 200:
         allowed = ac_secs * float(env["latency_factor"]) + float(env["latency_slack"])
@@ -238,6 +244,7 @@ def main():
         "slow_checks": os.environ.get("WD_SLOW_CHECKS", "3"),
         "min_captcha": os.environ.get("WD_MIN_CAPTCHA", "30"),
         "max_5xx": os.environ.get("WD_MAX_5XX", "0.01"),
+        "error_checks": os.environ.get("WD_5XX_CHECKS", "2"),
         "latency_factor": os.environ.get("WD_LATENCY_FACTOR", "2"),
         "latency_slack": os.environ.get("WD_LATENCY_SLACK_SECONDS", "0.5"),
         "captcha_margin": os.environ.get("WD_CAPTCHA_MARGIN", "0.03"),
@@ -258,7 +265,7 @@ def main():
         log_line(logfile, {"event": "disarmed"})
         return
 
-    state = {"health_fails": 0, "slow_checks": 0, "checks": 0, "baseline": {}, "armed_at": 0.0}
+    state = {"health_fails": 0, "slow_checks": 0, "error_checks": 0, "last_check": 0.0, "checks": 0, "baseline": {}, "armed_at": 0.0}
     while True:
         started = time.time()
         if armed.exists():
@@ -268,6 +275,7 @@ def main():
             reasons = check(env, state, logfile)
             if reasons:
                 rollback(env, reasons, logfile)
+                state.update(health_fails=0, slow_checks=0, error_checks=0)
                 state["armed_at"] = 0.0 if not armed.exists() else state["armed_at"]
         else:
             state["armed_at"] = 0.0
