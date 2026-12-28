@@ -30,7 +30,7 @@ services:
       retries: 20
 
   litellm:
-    image: ghcr.io/berriai/litellm:v1.112.9
+    image: ghcr.io/berriai/litellm:v1.114.3
     profiles: ["litellm"]
     restart: unless-stopped
     oom_score_adj: -500
