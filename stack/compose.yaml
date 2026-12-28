@@ -30,7 +30,7 @@ services:
       retries: 20
 
   litellm:
-    image: ghcr.io/berriai/litellm:v1.112.9
+    image: ghcr.io/berriai/litellm:v1.114.3
     profiles: ["litellm"]
     restart: unless-stopped
     oom_score_adj: -500
@@ -248,7 +248,7 @@ services:
 
   alloy:
     profiles: ["obs"]
-    image: grafana/alloy:v1.22.1
+    image: grafana/alloy:v1.23.0
     restart: unless-stopped
     command: ["run", "--server.http.listen-addr=0.0.0.0:12345", "/etc/alloy"]  # every .alloy file, so a gitignored local.alloy is picked up
     volumes:
@@ -272,7 +272,7 @@ services:
 
   grafana:
     profiles: ["obs"]
-    image: grafana/grafana:12.4.17
+    image: grafana/grafana:12.4.18
     restart: unless-stopped
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}
