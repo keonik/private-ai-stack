@@ -272,7 +272,7 @@ services:
 
   grafana:
     profiles: ["obs"]
-    image: grafana/grafana:12.4.17
+    image: grafana/grafana:12.4.18
     restart: unless-stopped
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}
