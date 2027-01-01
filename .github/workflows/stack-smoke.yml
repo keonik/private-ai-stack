@@ -35,3 +35,15 @@ jobs:
       - name: logs on failure
         if: failure()
         run: docker compose logs --tail=200
+
+  gomodel-upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: main, path: main-src }
+      - name: data written by main's GoModel reads back on this branch's
+        run: |
+          pin() { grep -o 'enterpilot/gomodel:[0-9.]*' "$1/stack/compose.yaml"; }
+          .github/stack-smoke/gomodel-upgrade.sh "$(pin main-src)" "$(pin .)"

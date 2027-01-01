@@ -85,7 +85,7 @@ services:
         || psql -h postgres -U ${POSTGRES_USER:-litellm} -d ${POSTGRES_DB:-litellm} -c "CREATE DATABASE gomodel"
 
   gomodel:
-    image: enterpilot/gomodel:0.2.14
+    image: enterpilot/gomodel:0.2.16
     restart: unless-stopped
     oom_score_adj: -900
     mem_reservation: 64m
@@ -181,7 +181,7 @@ services:
   # ---- Linux only: Ollama in a container with GPU. On Mac, run Ollama on the host. ----
   ollama:
     profiles: ["linux"]
-    image: ollama/ollama:0.40.25
+    image: ollama/ollama:0.40.26
     restart: unless-stopped
     volumes:
       - ollama_data:/root/.ollama
