@@ -181,7 +181,7 @@ services:
   # ---- Linux only: Ollama in a container with GPU. On Mac, run Ollama on the host. ----
   ollama:
     profiles: ["linux"]
-    image: ollama/ollama:0.40.25
+    image: ollama/ollama:0.40.26
     restart: unless-stopped
     volumes:
       - ollama_data:/root/.ollama
